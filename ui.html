@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account Watcher</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.45 system-ui,sans-serif}
+body{max-width:780px;margin:2rem auto;padding:0 1rem}
+h1,h2{line-height:1.2}
+form,fieldset{display:grid;gap:.8rem}
+fieldset{border:1px solid GrayText;border-radius:.5rem;padding:1rem}
+label{display:grid;gap:.25rem}
+input,select,button,textarea{font:inherit;padding:.45rem}
+button{cursor:pointer}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem}
+#recipients{display:grid;gap:.8rem}
+output{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+small{display:block}
+</style>
+</head>
+<body>
+<h1>Account Watcher</h1>
+<p>Правила уведомлений для upstream-аккаунтов CLIProxyAPI.</p>
+
+<form id="connection">
+ <label>Ключ управления CLIProxyAPI
+  <input id="key" type="password" required autocomplete="off">
+ </label>
+ <div><button>Подключиться</button></div>
+</form>
+<output id="message" aria-live="polite"></output>
+
+<form id="settings" hidden>
+ <fieldset>
+  <legend>Ошибки и квоты</legend>
+  <label>Порог ошибок <input id="threshold" type="number" min="1" step="1" required></label>
+  <label>Длительность окна, секунд <input id="window" type="number" min="1" step="1" required></label>
+  <label>Пороги остатка квоты, %
+   <input id="quotas" type="text" inputmode="numeric" placeholder="30, 20, 10">
+   <small>До 10 разных целых чисел от 0 до 100 через запятую. Пустое поле отключает уведомления о квотах.</small>
+  </label>
+ </fieldset>
+ <h2>Вебхуки</h2>
+ <small>Сохраните получателя перед проверкой. Пустые поля секретов существующего получателя сохраняют прежние значения. При смене URL заново укажите заголовки или введите {} для их очистки.</small>
+ <div id="recipients"></div>
+ <div class="actions">
+  <button type="button" id="add">Добавить вебхук</button>
+  <button id="save">Сохранить</button>
+ </div>
+ <output id="save-result" aria-live="polite"></output>
+</form>
+
+<template id="row">
+<fieldset>
+ <legend>Получатель</legend>
+ <label>Название <input data-field="name" required></label>
+ <label>Тип
+  <select data-field="type">
+   <option value="json">JSON webhook</option>
+   <option value="telegram">Telegram</option>
+   <option value="rocketchat">Rocket.Chat</option>
+  </select>
+ </label>
+ <label>HTTPS URL <input data-field="url" type="password" autocomplete="off"></label>
+ <label>Chat ID <input data-field="chatId" autocomplete="off"></label>
+ <label>Bot Token <input data-field="botToken" type="password" autocomplete="off"></label>
+ <label>Дополнительные заголовки JSON
+  <textarea data-field="headers" placeholder='{"Authorization":"Bearer …"}' autocomplete="off" spellcheck="false"></textarea>
+ </label>
+ <div class="actions">
+  <button class="test" type="button">Test Connection</button>
+  <button class="remove" type="button">Удалить</button>
+ </div>
+ <output aria-live="polite"></output>
+</fieldset>
+</template>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const form = byId('settings');
+const rows = byId('recipients');
+let key = '';
+let dirty = false;
+let saving = false;
+const prefix = '/v0/management/plugins/account-watcher';
+
+async function api(path, method, data) {
+ const response = await fetch(prefix + path, {
+  method, redirect: 'error', cache: 'no-store',
+  headers: {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
+  body: data === undefined ? undefined : JSON.stringify(data)
+ });
+ const json = await response.json().catch(() => null);
+ if (!response.ok || !json) {
+  throw new Error(json?.error || 'HTTP ' + response.status);
+ }
+ return json;
+}
+function setDirty() {
+ dirty = true;
+ for (const button of rows.querySelectorAll('.test')) button.disabled = true;
+}
+function addRow(initial = {}) {
+ const row = byId('row').content.firstElementChild.cloneNode(true);
+ const field = name => row.querySelector('[data-field="' + name + '"]');
+ const test = row.querySelector('.test');
+ const result = row.querySelector('output');
+ row.dataset.id = initial.id || '';
+ field('name').value = initial.name || '';
+ field('type').value = initial.type || 'json';
+ function fields() {
+  const type = field('type').value;
+  for (const [name, visible] of Object.entries({
+   url: type !== 'telegram', chatId: type === 'telegram',
+   botToken: type === 'telegram', headers: type === 'json'
+  })) {
+   field(name).disabled = !visible;
+   field(name).closest('label').hidden = !visible;
+  }
+ }
+ fields();
+ field('type').onchange = fields;
+ test.disabled = !row.dataset.id || dirty;
+ test.onclick = async () => {
+  test.disabled = true;
+  result.textContent = 'Проверяем…';
+  try {
+   const {accountRead, delivery} = await api('/test-connection', 'POST', {webhookId: row.dataset.id});
+   const read = accountRead.status === 'ok' ? 'Найдены аккаунты: ' + accountRead.names.join(', ') : accountRead.message;
+   const statuses = {accepted:'Вебхук принял сообщение. Проверьте чат.', partial:'Вебхук принял только часть сообщения.', failed:'Вебхук не принял сообщение.'};
+   result.textContent = read + '\n' + statuses[delivery.status] + (delivery.message ? '\n' + delivery.message : '');
+  } catch (error) {
+   result.textContent = 'Не удалось запустить тест. ' + error.message;
+  } finally { test.disabled = dirty; }
+ };
+ row.querySelector('.remove').onclick = () => { row.remove(); setDirty(); };
+ rows.append(row);
+}
+function display(settings) {
+ dirty = false;
+ byId('threshold').value = settings.errorThreshold;
+ byId('window').value = settings.errorWindowSeconds;
+ byId('quotas').value = settings.quotaRemainingThresholds.join(', ');
+ rows.replaceChildren();
+ for (const webhook of settings.webhooks) addRow(webhook);
+}
+byId('connection').onsubmit = async event => {
+ event.preventDefault();
+ const previous = key;
+ key = byId('key').value.trim();
+ try {
+  display(await api('/settings', 'GET'));
+  byId('key').value = '';
+  byId('connection').hidden = true;
+  form.hidden = false;
+  byId('message').textContent = '';
+ } catch (error) {
+  key = previous;
+  byId('message').textContent = 'Не удалось прочитать настройки. ' + error.message;
+ }
+};
+form.oninput = setDirty;
+byId('add').onclick = () => { setDirty(); addRow(); };
+form.onsubmit = async event => {
+ event.preventDefault();
+ if (saving) return;
+ const result = byId('save-result');
+ saving = true;
+ byId('save').disabled = true;
+ try {
+  const rawQuotas = byId('quotas').value.trim();
+  const tokens = rawQuotas ? rawQuotas.split(',').map(value => value.trim()) : [];
+  if (tokens.some(value => !/^\d+$/.test(value))) throw new Error('Проверьте пороги остатка квоты.');
+  const webhooks = Array.from(rows.children, row => {
+   const config = {};
+   if (row.dataset.id) config.id = row.dataset.id;
+   for (const input of row.querySelectorAll('[data-field]:not(:disabled)')) {
+    if (!input.value.trim()) continue;
+    const field = input.dataset.field;
+    if (field === 'headers') {
+     try { config.headers = JSON.parse(input.value); }
+     catch { throw new Error('Заголовки получателя должны быть объектом JSON.'); }
+    } else config[field] = input.value.trim();
+   }
+   return config;
+  });
+  const settings = {errorThreshold: byId('threshold').valueAsNumber, errorWindowSeconds: byId('window').valueAsNumber, quotaRemainingThresholds: tokens.map(Number), webhooks};
+  const fields = Array.from(form.elements).filter(element => !element.disabled);
+  for (const element of fields) element.disabled = true;
+  let saved;
+  try { saved = await api('/settings', 'PUT', settings); }
+  finally { for (const element of fields) element.disabled = false; }
+  display(saved);
+  result.textContent = 'Настройки сохранены.';
+ } catch (error) { result.textContent = 'Настройки не сохранены. ' + error.message; }
+ finally { byId('save').disabled = false; saving = false; }
+};
+</script>
+</body>
+</html>

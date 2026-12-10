@@ -1,0 +1,515 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Account Watcher — Management API",
+    "version": "0.1.0",
+    "description": "Проект HTTP-интерфейса плагина CLIProxyAPI. Поведенческие требования находятся в OpenSpec."
+  },
+  "servers": [
+    {
+      "url": "/v0/management"
+    }
+  ],
+  "security": [
+    {
+      "ManagementKey": []
+    }
+  ],
+  "paths": {
+    "/plugins/account-watcher/settings": {
+      "get": {
+        "operationId": "getAccountWatcherSettings",
+        "summary": "Прочитать настройки без секретов",
+        "responses": {
+          "200": {
+            "description": "Текущие настройки.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceAccountWatcherSettings",
+        "summary": "Сохранить набор правил и получателей",
+        "description": "Для существующего получателя того же типа отсутствующий секрет сохраняется. Новый получатель или смена типа требуют новых обязательных параметров. Отсутствие получателя в списке удаляет его. Идентификаторы получателей уникальны. При смене адреса JSON-вебхука с сохранёнными заголовками передайте новые заголовки или пустой объект для их очистки.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Настройки сохранены и применены.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/plugins/account-watcher/test-connection": {
+      "post": {
+        "operationId": "testAccountWatcherConnection",
+        "summary": "Проверить одного сохранённого получателя и список аккаунтов",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "webhookId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "webhookId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Тест выполнен. Результаты чтения и доставки независимы, даже если одна из операций не удалась.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Безопасное описание ошибки без секретов.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ManagementKey": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Settings": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "errorThreshold": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "errorWindowSeconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quotaRemainingThresholds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "webhooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Webhook"
+            }
+          }
+        },
+        "required": [
+          "errorThreshold",
+          "errorWindowSeconds",
+          "quotaRemainingThresholds",
+          "webhooks"
+        ]
+      },
+      "SettingsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "errorThreshold": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "errorWindowSeconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quotaRemainingThresholds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "maxItems": 10,
+            "uniqueItems": true
+          },
+          "webhooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookInput"
+            }
+          }
+        },
+        "required": [
+          "errorThreshold",
+          "errorWindowSeconds",
+          "quotaRemainingThresholds",
+          "webhooks"
+        ]
+      },
+      "Webhook": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "json",
+              "telegram",
+              "rocketchat"
+            ]
+          },
+          "destinationConfigured": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "destinationConfigured"
+        ]
+      },
+      "WebhookInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "const": "json"
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "writeOnly": true,
+                "format": "uri",
+                "pattern": "^https://"
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "writeOnly": true
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "const": "telegram"
+              },
+              "chatId": {
+                "type": "string",
+                "minLength": 1,
+                "writeOnly": true
+              },
+              "botToken": {
+                "type": "string",
+                "minLength": 1,
+                "writeOnly": true
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "const": "rocketchat"
+              },
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "writeOnly": true,
+                "format": "uri",
+                "pattern": "^https://"
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ]
+          }
+        ]
+      },
+      "ConnectionTest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accountRead": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "empty",
+                  "error"
+                ]
+              },
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "names"
+            ]
+          },
+          "delivery": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "accepted",
+                  "partial",
+                  "failed"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "accountRead",
+          "delivery"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  }
+}

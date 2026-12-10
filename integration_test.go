@@ -1,0 +1,301 @@
+//go:build cpa_integration
+
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestCPAIntegration(t *testing.T) {
+	binary, plugin := os.Getenv("CPA_TEST_BINARY"), os.Getenv("CPA_TEST_PLUGIN")
+	if binary == "" || plugin == "" {
+		t.Fatal("CPA_TEST_BINARY and CPA_TEST_PLUGIN are required")
+	}
+	dir := t.TempDir()
+	pluginDir := filepath.Join(dir, "plugins", "linux", runtime.GOARCH)
+	if err := os.MkdirAll(pluginDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	shared, err := os.ReadFile(plugin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(pluginDir, "account-watcher.so"), shared)
+
+	var primaryHits, fallbackHits, failedTargetHits atomic.Int32
+	upstream := func(primary bool) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if !strings.HasSuffix(r.URL.Path, "/chat/completions") {
+				http.NotFound(w, r)
+				return
+			}
+			if primary {
+				primaryHits.Add(1)
+				w.WriteHeader(http.StatusServiceUnavailable)
+				fmt.Fprint(w, `{"error":{"message":"upstream temporarily overloaded","type":"server_error","code":"server_error"}}`)
+				return
+			}
+			fallbackHits.Add(1)
+			var request struct{ Stream bool }
+			_ = json.NewDecoder(r.Body).Decode(&request)
+			if request.Stream {
+				w.Header().Set("Content-Type", "text/event-stream")
+				fmt.Fprint(w, "data: {\"id\":\"chunk-fixture\",\"object\":\"chat.completion.chunk\",\"created\":1677652288,\"model\":\"kimi-k2.5\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"stream-fixture\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+				return
+			}
+			fmt.Fprint(w, `{"id":"chatcmpl-fixture","object":"chat.completion","created":1677652288,"model":"kimi-k2.5","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`)
+		}))
+	}
+	primary, fallback := upstream(true), upstream(false)
+	defer primary.Close()
+	defer fallback.Close()
+
+	events := make(chan alert, 20)
+	hooks := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/fail" {
+			failedTargetHits.Add(1)
+			w.WriteHeader(503)
+			return
+		}
+		var event alert
+		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+			t.Errorf("bad webhook payload: %v", err)
+			w.WriteHeader(400)
+			return
+		}
+		events <- event
+		w.WriteHeader(204)
+	}))
+	defer hooks.Close()
+	cert := filepath.Join(dir, "hooks.pem")
+	writeFixture(t, cert, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: hooks.Certificate().Raw}))
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	base := fmt.Sprintf("http://127.0.0.1:%d", port)
+	cfgPath := filepath.Join(dir, "config.yaml")
+	writeFixture(t, cfgPath, []byte(fmt.Sprintf(`server:
+  host: "127.0.0.1"
+  port: %d
+management:
+  secret-key: "fixture-management"
+  disable-control-panel: true
+oauth:
+  auth-dir: %q
+access:
+  api-keys: ["fixture-client"]
+routing:
+  strategy: fill-first
+  retry:
+    request-retry: 0
+  cooldown:
+    transient-error-cooldown-seconds: 45
+observability:
+  usage:
+    usage-statistics-enabled: true
+plugins:
+  enabled: true
+  dir: %q
+  configs:
+    account-watcher:
+      enabled: true
+
+`, port, filepath.Join(dir, "auth"), filepath.Join(dir, "plugins"))))
+	authDir := filepath.Join(dir, "auth")
+	if err := os.MkdirAll(authDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(authDir, "primary.json"), []byte(fmt.Sprintf(`{"type":"kimi","email":"primary@example.invalid","access_token":"fixture-primary","base_url":%q,"priority":10,"expired":"2099-12-01T00:00:00Z"}`, primary.URL+"/v1")))
+	writeFixture(t, filepath.Join(authDir, "fallback.json"), []byte(fmt.Sprintf(`{"type":"kimi","email":"fallback@example.invalid","access_token":"fixture-fallback","base_url":%q,"priority":0,"expired":"2099-12-01T00:00:00Z"}`, fallback.URL+"/v1")))
+	dataDir := filepath.Join(dir, "state")
+	var stop func()
+	start := func() {
+		logfile, err := os.CreateTemp(dir, "cpa-*.log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(binary, "-config", cfgPath)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "ACCOUNT_WATCHER_CPA_URL="+base, "ACCOUNT_WATCHER_CPA_KEY=fixture-management",
+			"ACCOUNT_WATCHER_DATA_DIR="+dataDir, "SSL_CERT_FILE="+cert)
+		cmd.Stdout, cmd.Stderr = logfile, logfile
+		if err = cmd.Start(); err != nil {
+			logfile.Close()
+			t.Fatal(err)
+		}
+		stop = func() {
+			_ = cmd.Process.Signal(os.Interrupt)
+			done := make(chan struct{})
+			go func() { _ = cmd.Wait(); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+				_ = cmd.Process.Kill()
+				<-done
+			}
+			_ = logfile.Close()
+			if t.Failed() {
+				raw, _ := os.ReadFile(logfile.Name())
+				t.Logf("CPA: %s", raw)
+			}
+		}
+	}
+	defer func() {
+		if stop != nil {
+			stop()
+		}
+	}()
+	start()
+	settingsPath := "/v0/management" + managementBase + "/settings"
+	testPath := "/v0/management" + managementBase + "/test-connection"
+	sc, raw := waitForCPA(t, base, settingsPath)
+	if sc != 200 {
+		t.Fatalf("plugin settings route: %d %s", sc, raw)
+	}
+	if sc, _ = cpaRequest(t, base, "GET", settingsPath, "", nil); sc != 401 && sc != 403 {
+		t.Fatalf("protected router returned %d without a key", sc)
+	}
+	if sc, raw = cpaRequest(t, base, "GET", resourcePath, "", nil); sc != 200 || !bytes.Contains(raw, []byte("Test Connection")) {
+		t.Fatalf("plugin page: %d %s", sc, raw)
+	}
+	cfg := settings{ErrorThreshold: 1, ErrorWindowSeconds: 60, QuotaRemainingThresholds: []int{}, Webhooks: []webhook{
+		{ID: "fail", Name: "Failing hook", Type: "json", URL: hooks.URL + "/fail"},
+		{ID: "ok", Name: "Healthy hook", Type: "json", URL: hooks.URL + "/ok"}}}
+	cfgJSON, _ := json.Marshal(cfg)
+	if sc, raw = cpaRequest(t, base, "PUT", settingsPath, "fixture-management", cfgJSON); sc != 200 || bytes.Contains(raw, []byte(hooks.URL)) {
+		t.Fatalf("settings save: %d %s", sc, raw)
+	}
+	if sc, raw = cpaRequest(t, base, "POST", testPath, "fixture-management", []byte(`{"webhookId":"ok"}`)); sc != 200 {
+		t.Fatalf("test connection: %d %s", sc, raw)
+	}
+	var report testResult
+	if err = json.Unmarshal(raw, &report); err != nil || report.AccountRead.Status != "ok" || len(report.AccountRead.Names) != 2 || report.Delivery.Status != "accepted" {
+		t.Fatalf("test report: %s %v", raw, err)
+	}
+	select {
+	case event := <-events:
+		if event.Type != "test" {
+			t.Fatalf("expected test event, got %s", event.Type)
+		}
+		for _, name := range report.AccountRead.Names {
+			if !strings.Contains(event.Text, name) {
+				t.Fatalf("missing account name in test event: %q", name)
+			}
+		}
+	case <-time.After(time.Second):
+		t.Fatal("test webhook missing")
+	}
+	if failedTargetHits.Load() != 0 {
+		t.Fatal("Test Connection sent to a different recipient")
+	}
+
+	// Allow the first account poll to map usage identities to their display names.
+	time.Sleep(2500 * time.Millisecond)
+	chat := []byte(`{"model":"kimi-k2.5","messages":[{"role":"user","content":"ping"}]}`)
+	if sc, raw = cpaRequest(t, base, "POST", "/v1/chat/completions", "fixture-client", chat); sc != 200 || !bytes.Contains(raw, []byte("chatcmpl-fixture")) {
+		t.Fatalf("failover response: %d %s", sc, raw)
+	}
+	if primaryHits.Load() == 0 || fallbackHits.Load() == 0 {
+		t.Fatalf("did not exercise failover: %d → %d", primaryHits.Load(), fallbackHits.Load())
+	}
+	got := map[string]alert{}
+	deadline := time.After(25 * time.Second)
+	for len(got) < 2 {
+		select {
+		case event := <-events:
+			if event.Type == "account_errors" || event.Type == "models_paused" {
+				got[event.Type] = event
+			}
+		case <-deadline:
+			_, snap := cpaRequest(t, base, "GET", "/v8/management/credentials", "fixture-management", nil)
+			t.Fatalf("expected error and model pause alerts, got %v; credentials: %s", got, snap)
+		}
+	}
+	if got["account_errors"].Account != got["models_paused"].Account {
+		t.Fatalf("alerts attributed to different accounts: %+v", got)
+	}
+	if failedTargetHits.Load() == 0 {
+		t.Fatal("failing webhook did not run")
+	}
+	stop()
+	stop = nil
+	start()
+	if sc, raw = waitForCPA(t, base, settingsPath); sc != 200 || !bytes.Contains(raw, []byte("Healthy hook")) {
+		t.Fatalf("configuration did not survive restart: %d %s", sc, raw)
+	}
+	time.Sleep(2500 * time.Millisecond)
+	primaryBefore, fallbackBefore := primaryHits.Load(), fallbackHits.Load()
+	streaming := []byte(`{"model":"kimi-k2.5","stream":true,"messages":[{"role":"user","content":"ping"}]}`)
+	if sc, raw = cpaRequest(t, base, "POST", "/v1/chat/completions", "fixture-client", streaming); sc != 200 || !bytes.Contains(raw, []byte("stream-fixture")) {
+		t.Fatalf("streaming failover response: %d %s", sc, raw)
+	}
+	if primaryHits.Load() == primaryBefore || fallbackHits.Load() == fallbackBefore {
+		t.Fatal("did not exercise streaming failover")
+	}
+	select {
+	case event := <-events:
+		if event.Type != "account_errors" || event.Account != got["account_errors"].Account {
+			t.Fatalf("unexpected streaming alert: %+v", event)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("streaming failure was not attributed")
+	}
+}
+
+func writeFixture(t *testing.T, path string, data []byte) {
+	t.Helper()
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func cpaRequest(t *testing.T, base, method, path, key string, body []byte) (int, []byte) {
+	t.Helper()
+	req, err := http.NewRequest(method, base+path, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	response, err := (&http.Client{Timeout: 50 * time.Second}).Do(req)
+	if err != nil {
+		return 0, []byte(err.Error())
+	}
+	defer response.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	return response.StatusCode, raw
+}
+func waitForCPA(t *testing.T, base, path string) (int, []byte) {
+	t.Helper()
+	var status int
+	var raw []byte
+	for end := time.Now().Add(12 * time.Second); time.Now().Before(end); {
+		status, raw = cpaRequest(t, base, "GET", path, "fixture-management", nil)
+		if status == 200 {
+			return status, raw
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return status, raw
+}

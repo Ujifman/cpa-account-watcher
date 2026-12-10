@@ -1,0 +1,238 @@
+package main
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+)
+
+const pluginID = "account-watcher"
+const managementBase = "/plugins/" + pluginID
+const resourcePath = "/v0/resource/plugins/" + pluginID + "/ui"
+
+//go:embed ui.html
+var page []byte
+
+var pluginMu sync.Mutex
+var running *watcher
+
+func pluginCall(method string, raw json.RawMessage) (any, error) {
+	switch method {
+	case "plugin.register", "plugin.reconfigure":
+		pluginMu.Lock()
+		defer pluginMu.Unlock()
+		if running == nil {
+			dir := os.Getenv("ACCOUNT_WATCHER_DATA_DIR")
+			if dir == "" {
+				dir = filepath.Join("plugins", "data", pluginID)
+			}
+			base := os.Getenv("ACCOUNT_WATCHER_CPA_URL")
+			if base == "" {
+				base = "http://127.0.0.1:8317"
+			}
+			key := os.Getenv("ACCOUNT_WATCHER_CPA_KEY")
+			if key == "" {
+				key = os.Getenv("MANAGEMENT_PASSWORD")
+			}
+			w, err := newWatcher(filepath.Join(dir, "settings.json"), newCPA(base, key), newDelivery())
+			if err != nil {
+				return nil, err
+			}
+			w.start()
+			running = w
+		}
+		return map[string]any{"schema_version": 12,
+			"metadata":     map[string]any{"Name": "Account Watcher", "Version": "0.1.0", "Author": "Ujifman", "GitHubRepository": "https://github.com/Ujifman/cpa-plugin-account-watcher", "Description": "Upstream account health and quota alerts"},
+			"capabilities": map[string]bool{"management_api": true, "usage_plugin": true}}, nil
+
+	case "plugin.quiesce":
+		pluginShutdown()
+		return struct{}{}, nil
+	case "management.register":
+		return map[string]any{
+			"routes": []map[string]string{
+				{"Method": "GET", "Path": managementBase + "/settings"},
+				{"Method": "PUT", "Path": managementBase + "/settings"},
+				{"Method": "POST", "Path": managementBase + "/test-connection"}},
+			"resources": []map[string]string{{"Path": "/ui", "Menu": "Account Watcher", "Description": "Уведомления об аккаунтах и квотах"}},
+		}, nil
+
+	case "management.handle":
+		var req managementRequest
+		if err := json.Unmarshal(raw, &req); err != nil {
+			return apiError(400, "invalid management request"), nil
+		}
+		if req.Method == "GET" && (req.Path == resourcePath || req.Path == "/ui") {
+			return response(200, "text/html; charset=utf-8", page), nil
+		}
+		w := currentWatcher()
+		if w == nil {
+			return apiError(503, "Account Watcher is not running"), nil
+		}
+		return w.manage(req), nil
+
+	case "usage.handle":
+		if w := currentWatcher(); w != nil {
+			if event, ok := decodeUsage(raw); ok {
+				w.addFailure(event)
+			}
+		}
+		return struct{}{}, nil
+	default:
+		return nil, errors.ErrUnsupported
+	}
+}
+
+func currentWatcher() *watcher {
+	pluginMu.Lock()
+	defer pluginMu.Unlock()
+	return running
+}
+
+func pluginShutdown() {
+	pluginMu.Lock()
+	defer pluginMu.Unlock()
+	if running != nil {
+		running.stop()
+		running = nil
+	}
+}
+
+type managementRequest struct {
+	Method string
+	Path   string
+	Body   []byte
+}
+
+type managementResponse struct {
+	StatusCode int
+	Headers    http.Header
+	Body       []byte
+}
+
+func response(status int, contentType string, body []byte) managementResponse {
+	h := make(http.Header)
+	h.Set("Content-Type", contentType)
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	return managementResponse{status, h, body}
+}
+
+func apiJSON(status int, data any) managementResponse {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return apiError(500, "cannot encode response")
+	}
+	return response(status, "application/json; charset=utf-8", raw)
+}
+
+func apiError(status int, message string) managementResponse {
+	raw, _ := json.Marshal(map[string]string{"error": message})
+	return response(status, "application/json; charset=utf-8", raw)
+}
+
+func (w *watcher) manage(req managementRequest) managementResponse {
+	switch req.Path {
+	case managementBase + "/settings", "/v0/management" + managementBase + "/settings":
+		switch req.Method {
+		case "GET":
+			w.mu.Lock()
+			data := w.cfg.public()
+			w.mu.Unlock()
+			return apiJSON(200, data)
+		case "PUT":
+			var s settings
+			if err := decodeJSON(req.Body, &s); err != nil {
+				return apiError(400, err.Error())
+			}
+			if s.QuotaRemainingThresholds == nil || s.Webhooks == nil {
+				return apiError(400, "quotaRemainingThresholds and webhooks must be arrays")
+			}
+			data, status, err := w.replace(s)
+			if err != nil {
+				return apiError(status, err.Error())
+			}
+			return apiJSON(status, data)
+		default:
+			return apiError(405, "method not allowed")
+		}
+
+	case managementBase + "/test-connection", "/v0/management" + managementBase + "/test-connection":
+		if req.Method != "POST" {
+			return apiError(405, "method not allowed")
+		}
+		var input struct {
+			WebhookID string `json:"webhookId"`
+		}
+		if err := decodeJSON(req.Body, &input); err != nil || input.WebhookID == "" {
+			return apiError(400, "webhookId is required")
+		}
+		w.mu.Lock()
+		found := slices.IndexFunc(w.cfg.Webhooks, func(r webhook) bool { return r.ID == input.WebhookID })
+		var destination webhook
+		if found >= 0 {
+			destination = w.cfg.Webhooks[found]
+		}
+		w.mu.Unlock()
+		if found < 0 {
+			return apiError(404, "webhook not found")
+		}
+		return apiJSON(200, w.testConnection(destination))
+
+	default:
+		return apiError(404, "route not found")
+	}
+}
+
+type accountReadResult struct {
+	Status  string   `json:"status"`
+	Names   []string `json:"names"`
+	Message string   `json:"message,omitempty"`
+}
+
+type deliveryResult struct {
+	Status  string `json:"status"`
+	Message string `json:"message,omitempty"`
+}
+
+type testResult struct {
+	AccountRead accountReadResult `json:"accountRead"`
+	Delivery    deliveryResult    `json:"delivery"`
+}
+
+func (w *watcher) testConnection(destination webhook) testResult {
+	ctx, cancel := context.WithTimeout(w.ctx, 10*time.Second)
+	accounts, err := w.cpa.accounts(ctx)
+	cancel()
+	read := accountReadResult{Names: []string{}}
+	lines := []string{}
+	switch {
+	case err != nil:
+		read.Status = "error"
+		read.Message = "Не удалось прочитать список аккаунтов."
+	case len(accounts) == 0:
+		read.Status = "empty"
+		read.Message = "Аккаунты не найдены."
+	default:
+		read.Status = "ok"
+		for _, a := range accounts {
+			read.Names = append(read.Names, a.Name)
+		}
+		slices.Sort(read.Names)
+		lines = append([]string{"Найдены аккаунты:"}, read.Names...)
+	}
+	if len(lines) == 0 {
+		lines = []string{read.Message}
+	}
+	ctx, cancel = context.WithTimeout(w.ctx, 35*time.Second)
+	defer cancel()
+	status, message := w.delivery.test(ctx, destination, lines)
+	return testResult{read, deliveryResult{status, message}}
+}
