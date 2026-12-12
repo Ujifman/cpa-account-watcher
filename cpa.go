@@ -8,24 +8,32 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type observedAccount struct {
 	ID, Index, Name, Provider string
 	Paused                    *bool
 	QuotaPlugin               string
+	State                     reportState
+	DisplayName, Email, Plan  string
+	ActiveUntil               time.Time
+	ActiveUntilDateOnly       bool
 }
 
 type observedQuota struct {
 	Key, Name            string
 	Remaining            float64
 	MeasuredAt, ResetsAt time.Time
+	RemainingUnknown     bool
 }
 
 type observedFailure struct {
@@ -98,6 +106,63 @@ type cpaCredential struct {
 	Type        string          `json:"type"`
 	Cooldowns   json.RawMessage `json:"cooldowns"`
 	QuotaPlugin string          `json:"quota_plugin_id"`
+	Status      json.RawMessage `json:"status"`
+	Disabled    json.RawMessage `json:"disabled"`
+	Unavailable json.RawMessage `json:"unavailable"`
+	Email       json.RawMessage `json:"email"`
+	CodexClaims cpaCodexClaims  `json:"id_token"`
+}
+
+type cpaCodexClaims struct {
+	Plan        json.RawMessage `json:"plan_type"`
+	ActiveUntil json.RawMessage `json:"chatgpt_subscription_active_until"`
+}
+
+func (c *cpaCodexClaims) UnmarshalJSON(data []byte) error {
+	// Management API уже проецирует claims. Строку с сырым ID-токеном не декодируем.
+	if len(data) > 0 && data[0] == '{' {
+		type projection cpaCodexClaims
+		_ = json.Unmarshal(data, (*projection)(c))
+	}
+	return nil
+}
+
+func cpaDisplayString(raw json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(raw, &s)
+	return s
+}
+
+var reportTokenLike = regexp.MustCompile(`(?i)(^|[[:space:]])(bearer[[:space:]]|sk-|gh[pousr]_|eyJ[a-z0-9_-]+\.)`)
+
+func safeReportLabel(s string, maxRunes int) string {
+	s = strings.TrimSpace(s)
+	if utf8.RuneCountInString(s) > maxRunes || strings.ContainsAny(s, "/\\") ||
+		reportTokenLike.MatchString(s) || strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
+	}) {
+		return ""
+	}
+	return s
+}
+
+func (c cpaCredential) reportState() reportState {
+	var status string
+	var disabled, unavailable bool
+	// Некорректные поля, используемые только в сводке, не ломают чтение для алертов.
+	_ = json.Unmarshal(c.Status, &status)
+	_ = json.Unmarshal(c.Disabled, &disabled)
+	_ = json.Unmarshal(c.Unavailable, &unavailable)
+	switch {
+	case disabled || status == "disabled":
+		return reportDisabled
+	case unavailable || status == "error":
+		return reportUnavailable
+	case status == "active":
+		return reportAvailable
+	default:
+		return reportUnknown
+	}
 }
 
 func (c *cpaClient) accounts(ctx context.Context) ([]observedAccount, error) {
@@ -128,6 +193,7 @@ func (c *cpaClient) accounts(ctx context.Context) ([]observedAccount, error) {
 		if a.Name == "" {
 			a.Name = strings.TrimSpace(file.Name)
 		}
+		a.State = file.reportState()
 		if a.Name == "" {
 			a.Name = a.ID
 		}
@@ -136,6 +202,26 @@ func (c *cpaClient) accounts(ctx context.Context) ([]observedAccount, error) {
 		}
 		if a.Provider == "" {
 			a.Provider = strings.TrimSpace(file.Type)
+		}
+		for _, label := range []string{file.Label, file.Name} {
+			label = safeReportLabel(label, 512)
+			if label != "" && label != a.ID && label != a.Index {
+				a.DisplayName = label
+				break
+			}
+		}
+		email := safeReportLabel(cpaDisplayString(file.Email), 320)
+		if addr, err := mail.ParseAddress(email); err == nil && addr.Address == email && strings.Contains(email, "@") {
+			a.Email = email
+		}
+		if strings.EqualFold(a.Provider, "codex") {
+			a.Plan = safeReportLabel(cpaDisplayString(file.CodexClaims.Plan), 48)
+			until := cpaDisplayString(file.CodexClaims.ActiveUntil)
+			a.ActiveUntil, _ = time.Parse(time.RFC3339Nano, until)
+			if a.ActiveUntil.IsZero() {
+				a.ActiveUntil, _ = time.Parse(time.DateOnly, until)
+				a.ActiveUntilDateOnly = !a.ActiveUntil.IsZero()
+			}
 		}
 		if a.Name == "" {
 			continue
@@ -185,20 +271,49 @@ func modelPaused(raw json.RawMessage, now time.Time) *bool {
 var cpaPluginID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 func (c *cpaClient) quotas(ctx context.Context, a observedAccount) ([]observedQuota, error) {
+	result, err := c.readQuotas(ctx, a, false)
+	return result.Windows, err
+}
+
+func (c *cpaClient) reportQuotas(ctx context.Context, a observedAccount) (reportQuotaData, error) {
+	return c.readQuotas(ctx, a, true)
+}
+
+type reportQuotaData struct {
+	Windows []observedQuota
+	Plan    string
+}
+
+func reportWindowAlias(window string) string {
+	switch strings.ToLower(window) {
+	case "5h":
+		return "Лимит на 5 часов"
+	case "daily", "24h":
+		return "Суточный лимит"
+	case "weekly", "7d":
+		return "Недельный лимит"
+	default:
+		return ""
+	}
+}
+
+func (c *cpaClient) readQuotas(ctx context.Context, a observedAccount, forReport bool) (reportQuotaData, error) {
+	var result reportQuotaData
 	if a.QuotaPlugin == "" || a.Index == "" {
-		return nil, nil
+		return result, nil
 	}
 	if !cpaPluginID.MatchString(a.QuotaPlugin) {
-		return nil, errors.New("invalid CPA quota provider ID")
+		return result, errors.New("invalid CPA quota provider ID")
 	}
 	var response struct {
-		ServerTimeOffsetMs int64 `json:"serverTimeOffsetMs"`
+		ServerTimeOffsetMs int64           `json:"serverTimeOffsetMs"`
+		Subscription       json.RawMessage `json:"subscription"`
 		Groups             []struct {
 			DisplayName string `json:"displayName"`
 			Buckets     []struct {
 				Window      string          `json:"window"`
 				Remaining   json.RawMessage `json:"remainingFraction"`
-				ResetTime   string          `json:"resetTime"`
+				ResetTime   json.RawMessage `json:"resetTime"`
 				Description string          `json:"description"`
 			} `json:"buckets"`
 		} `json:"groups"`
@@ -206,39 +321,79 @@ func (c *cpaClient) quotas(ctx context.Context, a observedAccount) ([]observedQu
 	request, _ := json.Marshal(map[string]string{"auth_index": a.Index})
 	path := "/v8/management/plugins/" + a.QuotaPlugin + "/quota"
 	if _, err := c.getJSON(ctx, http.MethodPost, path, strings.NewReader(string(request)), &response); err != nil {
-		return nil, err
+		return result, err
 	}
 	if response.ServerTimeOffsetMs > math.MaxInt64/int64(time.Millisecond) ||
 		response.ServerTimeOffsetMs < -math.MaxInt64/int64(time.Millisecond) {
-		return nil, errors.New("invalid CPA quota server time offset")
+		return result, errors.New("invalid CPA quota server time offset")
 	}
 	offset := time.Duration(response.ServerTimeOffsetMs) * time.Millisecond
 	now := time.Now().UTC()
-	var result []observedQuota
-	for _, group := range response.Groups {
-		for _, bucket := range group.Buckets {
+	if forReport {
+		var plan struct {
+			Plan     json.RawMessage `json:"plan"`
+			TierName json.RawMessage `json:"tierName"`
+		}
+		_ = json.Unmarshal(response.Subscription, &plan)
+		result.Plan = safeReportLabel(cpaDisplayString(plan.TierName), 48)
+		if result.Plan == "" {
+			result.Plan = safeReportLabel(cpaDisplayString(plan.Plan), 48)
+		}
+	}
+	for g, group := range response.Groups {
+		var seen map[string]bool
+		if forReport {
+			seen = make(map[string]bool)
+		}
+		for i, bucket := range group.Buckets {
+			var resetText string
+			if len(bucket.ResetTime) != 0 && json.Unmarshal(bucket.ResetTime, &resetText) != nil && !forReport {
+				return reportQuotaData{}, errors.New("invalid CPA Management API response")
+			}
 			var fraction *float64
 			window := strings.TrimSpace(bucket.Window)
-			if window == "" || json.Unmarshal(bucket.Remaining, &fraction) != nil ||
-				fraction == nil || *fraction < 0 || *fraction > 1 {
+			known := json.Unmarshal(bucket.Remaining, &fraction) == nil &&
+				fraction != nil && *fraction >= 0 && *fraction <= 1
+			if !forReport && (window == "" || !known) {
 				continue
 			}
 			var reset time.Time
-			if bucket.ResetTime != "" {
-				parsed, err := time.Parse(time.RFC3339Nano, bucket.ResetTime)
-				if err != nil {
-					continue
+			if resetText != "" {
+				parsed, err := time.Parse(time.RFC3339Nano, resetText)
+				if err == nil {
+					reset = parsed.Add(-offset).UTC()
 				}
-				reset = parsed.Add(-offset).UTC()
-				if !reset.After(now) {
+				if !forReport && (err != nil || !reset.After(now)) {
 					continue
 				}
 			}
-			name := strings.TrimSpace(bucket.Description)
-			if name == "" {
-				name = window
+			var name, key string
+			if forReport {
+				// Произвольный текст QuotaProvider может содержать секрет без узнаваемого формата.
+				alias := reportWindowAlias(window)
+				switch {
+				case alias == "":
+					name = fmt.Sprintf("Окно %d", i+1)
+				case seen[alias]:
+					name = fmt.Sprintf("%s · окно %d", alias, i+1)
+				default:
+					name = alias
+					seen[alias] = true
+				}
+				if len(response.Groups) > 1 {
+					name = fmt.Sprintf("Группа %d / %s", g+1, name)
+				}
+			} else {
+				name = strings.TrimSpace(bucket.Description)
+				if name == "" {
+					name = window
+				}
+				key = strconv.Quote(group.DisplayName) + "/" + strconv.Quote(window)
 			}
-			key := strconv.Quote(group.DisplayName) + "/" + strconv.Quote(window)
+			if !known {
+				result.Windows = append(result.Windows, observedQuota{Key: key, Name: name, MeasuredAt: now, ResetsAt: reset, RemainingUnknown: true})
+				continue
+			}
 			remaining := *fraction * 100
 			// Preserve the side of any integer boundary in the original fraction.
 			rounded := math.Round(remaining)
@@ -250,7 +405,7 @@ func (c *cpaClient) quotas(ctx context.Context, a observedAccount) ([]observedQu
 			case remaining == rounded && *fraction < boundary:
 				remaining = math.Nextafter(rounded, math.Inf(-1))
 			}
-			result = append(result, observedQuota{key, name, remaining, now, reset})
+			result.Windows = append(result.Windows, observedQuota{Key: key, Name: name, Remaining: remaining, MeasuredAt: now, ResetsAt: reset})
 		}
 	}
 	return result, nil

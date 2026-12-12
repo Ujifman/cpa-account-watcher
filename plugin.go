@@ -41,15 +41,17 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 			if key == "" {
 				key = os.Getenv("MANAGEMENT_PASSWORD")
 			}
-			w, err := newWatcher(filepath.Join(dir, "settings.json"), newCPA(base, key), newDelivery())
+			cpa, delivery := newCPA(base, key), newDelivery()
+			w, err := newWatcher(filepath.Join(dir, "settings.json"), cpa, delivery)
 			if err != nil {
 				return nil, err
 			}
+			w.reports = newScheduledReports(w.ctx, filepath.Join(dir, "reports.json"), cpa, delivery)
 			w.start()
 			running = w
 		}
 		return map[string]any{"schema_version": 12,
-			"metadata":     map[string]any{"Name": "Account Watcher", "Version": "0.1.0", "Author": "Ujifman", "GitHubRepository": "https://github.com/Ujifman/cpa-plugin-account-watcher", "Description": "Upstream account health and quota alerts"},
+			"metadata":     map[string]any{"Name": "Account Watcher", "Version": "0.2.0", "Author": "Ujifman", "GitHubRepository": "https://github.com/Ujifman/cpa-plugin-account-watcher", "Description": "Upstream account health alerts and scheduled quota reports"},
 			"capabilities": map[string]bool{"management_api": true, "usage_plugin": true}}, nil
 
 	case "plugin.quiesce":
@@ -60,7 +62,9 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 			"routes": []map[string]string{
 				{"Method": "GET", "Path": managementBase + "/settings"},
 				{"Method": "PUT", "Path": managementBase + "/settings"},
-				{"Method": "POST", "Path": managementBase + "/test-connection"}},
+				{"Method": "POST", "Path": managementBase + "/test-connection"},
+				{"Method": "GET", "Path": reportSettingsRoute},
+				{"Method": "PUT", "Path": reportSettingsRoute}},
 			"resources": []map[string]string{{"Path": "/ui", "Menu": "Account Watcher", "Description": "Уведомления об аккаунтах и квотах"}},
 		}, nil
 
@@ -140,6 +144,12 @@ func apiError(status int, message string) managementResponse {
 
 func (w *watcher) manage(req managementRequest) managementResponse {
 	switch req.Path {
+	case reportSettingsRoute, "/v0/management" + reportSettingsRoute:
+		if w.reports == nil {
+			return apiError(503, "Account Watcher reports are not running")
+		}
+		return w.reports.manage(req)
+
 	case managementBase + "/settings", "/v0/management" + managementBase + "/settings":
 		switch req.Method {
 		case "GET":

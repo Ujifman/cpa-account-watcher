@@ -33,6 +33,7 @@ type watcher struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
+	reports                *scheduledReports
 	cpa                    telemetry
 	delivery               sender
 	path                   string
@@ -75,6 +76,9 @@ func (w *watcher) stop() {
 	w.cancel()
 	w.mu.Unlock()
 	w.saveMu.Unlock()
+	if w.reports != nil {
+		w.reports.stop()
+	}
 	w.wg.Wait()
 }
 

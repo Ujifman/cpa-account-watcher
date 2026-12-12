@@ -1,0 +1,300 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Account Watcher — плановые сводки",
+    "version": "0.2.0",
+    "description": "Настройки плановых PNG-сводок. Событийные алерты управляются отдельно."
+  },
+  "security": [
+    {
+      "managementKey": []
+    }
+  ],
+  "paths": {
+    "/v0/management/plugins/account-watcher/reports/settings": {
+      "get": {
+        "operationId": "getScheduledAccountReportSettings",
+        "summary": "Прочитать настройки сводок",
+        "responses": {
+          "200": {
+            "description": "Настройки без токенов и URL Rocket.Chat.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует management-ключ или ключ некорректен."
+          },
+          "403": {
+            "description": "Доступ запрещён CLIProxyAPI."
+          },
+          "503": {
+            "description": "Плагин или планировщик недоступен.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceScheduledAccountReportSettings",
+        "summary": "Сохранить настройки сводок",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Настройки сохранены. Секреты не возвращаются.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Настройки отклонены и предыдущие значения не изменены.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует management-ключ или ключ некорректен."
+          },
+          "403": {
+            "description": "Доступ запрещён CLIProxyAPI."
+          },
+          "500": {
+            "description": "Не удалось записать настройки.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Плагин или планировщик недоступен.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "managementKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Management-ключ CLIProxyAPI."
+      }
+    },
+    "schemas": {
+      "Recipient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "cron"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Идентификатор получателя. Для нового получателя можно опустить."
+          },
+          "name": {
+            "type": "string",
+            "description": "Название получателя."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "rocketchat"
+            ]
+          },
+          "cron": {
+            "type": "string",
+            "description": "Пять полей cron без секунд и без TZ=.",
+            "examples": [
+              "0 9 * * 1-5"
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Часовой пояс IANA.",
+            "default": "UTC",
+            "examples": [
+              "Europe/Moscow"
+            ]
+          },
+          "chatId": {
+            "type": "string",
+            "description": "ID чата Telegram."
+          },
+          "roomId": {
+            "type": "string",
+            "description": "ID комнаты Rocket.Chat."
+          },
+          "userId": {
+            "type": "string",
+            "description": "ID пользователя Rocket.Chat."
+          },
+          "botToken": {
+            "type": "string",
+            "description": "Токен Telegram. Пустое значение сохраняет текущий токен для существующего получателя.",
+            "writeOnly": true
+          },
+          "serverUrl": {
+            "type": "string",
+            "description": "HTTPS-адрес Rocket.Chat. Пустое значение сохраняет текущий адрес.",
+            "writeOnly": true
+          },
+          "authToken": {
+            "type": "string",
+            "description": "Токен Rocket.Chat. При смене URL или пользователя нужно указать новый токен.",
+            "writeOnly": true
+          }
+        }
+      },
+      "PublicRecipient": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "type",
+          "cron",
+          "timezone",
+          "nextRun"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Идентификатор получателя. Для нового получателя можно опустить."
+          },
+          "name": {
+            "type": "string",
+            "description": "Название получателя."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "telegram",
+              "rocketchat"
+            ]
+          },
+          "cron": {
+            "type": "string",
+            "description": "Пять полей cron без секунд и без TZ=.",
+            "examples": [
+              "0 9 * * 1-5"
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "description": "Часовой пояс IANA.",
+            "default": "UTC",
+            "examples": [
+              "Europe/Moscow"
+            ]
+          },
+          "chatId": {
+            "type": "string",
+            "description": "ID чата Telegram."
+          },
+          "roomId": {
+            "type": "string",
+            "description": "ID комнаты Rocket.Chat."
+          },
+          "userId": {
+            "type": "string",
+            "description": "ID пользователя Rocket.Chat."
+          },
+          "nextRun": {
+            "type": "string",
+            "description": "Ближайшее время по указанному расписанию в формате RFC 3339. Пустое значение означает, что запуск не вычислен."
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "recipients"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recipient"
+            }
+          }
+        }
+      },
+      "PublicSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "recipients"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicRecipient"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

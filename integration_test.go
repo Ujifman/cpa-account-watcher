@@ -84,7 +84,6 @@ func TestCPAIntegration(t *testing.T) {
 	}))
 	defer hooks.Close()
 	cert := filepath.Join(dir, "hooks.pem")
-	writeFixture(t, cert, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: hooks.Certificate().Raw}))
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +91,8 @@ func TestCPAIntegration(t *testing.T) {
 	port := listener.Addr().(*net.TCPAddr).Port
 	listener.Close()
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
+	reports := setupReportFixture(t, base)
+	writeFixture(t, cert, append(reports.certs, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: hooks.Certificate().Raw})...))
 	cfgPath := filepath.Join(dir, "config.yaml")
 	writeFixture(t, cfgPath, []byte(fmt.Sprintf(`server:
   host: "127.0.0.1"
@@ -135,8 +136,8 @@ plugins:
 		}
 		cmd := exec.Command(binary, "-config", cfgPath)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "ACCOUNT_WATCHER_CPA_URL="+base, "ACCOUNT_WATCHER_CPA_KEY=fixture-management",
-			"ACCOUNT_WATCHER_DATA_DIR="+dataDir, "SSL_CERT_FILE="+cert)
+		cmd.Env = append(os.Environ(), "ACCOUNT_WATCHER_CPA_URL="+reports.management.URL, "ACCOUNT_WATCHER_CPA_KEY=fixture-management",
+			"ACCOUNT_WATCHER_DATA_DIR="+dataDir, "SSL_CERT_FILE="+cert, "HTTPS_PROXY="+reports.proxy.URL, "NO_PROXY=127.0.0.1,localhost")
 		cmd.Stdout, cmd.Stderr = logfile, logfile
 		if err = cmd.Start(); err != nil {
 			logfile.Close()
@@ -167,6 +168,7 @@ plugins:
 	start()
 	settingsPath := "/v0/management" + managementBase + "/settings"
 	testPath := "/v0/management" + managementBase + "/test-connection"
+	reportPath := "/v0/management" + reportSettingsRoute
 	sc, raw := waitForCPA(t, base, settingsPath)
 	if sc != 200 {
 		t.Fatalf("plugin settings route: %d %s", sc, raw)
@@ -174,6 +176,15 @@ plugins:
 	if sc, _ = cpaRequest(t, base, "GET", settingsPath, "", nil); sc != 401 && sc != 403 {
 		t.Fatalf("protected router returned %d without a key", sc)
 	}
+	if sc, _ = cpaRequest(t, base, "GET", reportPath, "", nil); sc != 401 && sc != 403 {
+		t.Fatalf("protected reports route returned %d without a key", sc)
+	}
+	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
+	if sc != 200 || !bytes.Contains(raw, []byte(`"enabled":false`)) || !bytes.Contains(raw, []byte(`"recipients":[]`)) {
+		t.Fatalf("reports not disabled by default: %d %s", sc, raw)
+	}
+	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(false))
+	checkReportSave(t, sc, raw)
 	if sc, raw = cpaRequest(t, base, "GET", resourcePath, "", nil); sc != 200 || !bytes.Contains(raw, []byte("Test Connection")) {
 		t.Fatalf("plugin page: %d %s", sc, raw)
 	}
@@ -242,6 +253,14 @@ plugins:
 	if sc, raw = waitForCPA(t, base, settingsPath); sc != 200 || !bytes.Contains(raw, []byte("Healthy hook")) {
 		t.Fatalf("configuration did not survive restart: %d %s", sc, raw)
 	}
+	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
+	checkReportSave(t, sc, raw)
+	if !bytes.Contains(raw, []byte("Healthy room")) || !bytes.Contains(raw, []byte(`"enabled":false`)) {
+		t.Fatalf("scheduled reports settings did not survive restart: %d", sc)
+	}
+	if reports.quota.Load() != 0 {
+		t.Fatal("disabled reports should not collect quotas when alert thresholds are empty")
+	}
 	time.Sleep(2500 * time.Millisecond)
 	primaryBefore, fallbackBefore := primaryHits.Load(), fallbackHits.Load()
 	streaming := []byte(`{"model":"kimi-k2.5","stream":true,"messages":[{"role":"user","content":"ping"}]}`)
@@ -259,6 +278,17 @@ plugins:
 	case <-time.After(5 * time.Second):
 		t.Fatal("streaming failure was not attributed")
 	}
+	invalid := bytes.Replace(reports.configuration(true), []byte(`"cron":"* * * * *"`), []byte(`"cron":"* * * * * *"`), 1)
+	if sc, _ = cpaRequest(t, base, "PUT", reportPath, "fixture-management", invalid); sc != 400 {
+		t.Fatalf("invalid cron returned %d, want 400", sc)
+	}
+	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
+	if sc != 200 || !bytes.Contains(raw, []byte(`"enabled":false`)) {
+		t.Fatal("invalid update changed the active schedule")
+	}
+	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(true))
+	checkReportSave(t, sc, raw)
+	reports.expectReports(t)
 }
 
 func writeFixture(t *testing.T, path string, data []byte) {
