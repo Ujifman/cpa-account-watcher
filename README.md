@@ -57,7 +57,7 @@ The plugin can monitor the credential accounts returned by the CPA Management AP
 
 ## Build and contribute
 
-The build uses Docker with BuildKit. It runs `go vet`, race-enabled Go tests, and an isolated integration test against CLIProxyAPI v8.1.20 with local upstream and chat fixtures.
+The build uses Docker with BuildKit. It runs `go vet` and race-enabled Go tests. In the integration test, a fresh CLIProxyAPI v8.1.20 instance running on glibc 2.17 installs the release ZIP from a local store registry and exercises alerts and reports against local fixtures.
 
 ```sh
 docker build --platform linux/amd64 --target artifact --output type=local,dest=dist .

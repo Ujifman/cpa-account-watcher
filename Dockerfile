@@ -1,5 +1,8 @@
-FROM eceasy/cli-proxy-api:v8.1.20 AS cpa
 FROM golang:1.26-bookworm AS go-toolchain
+
+FROM go-toolchain AS cpa
+ADD --checksum=sha256:728b1601d5b58650d62f5d64ca2425d2e9483decf1800415b5648b256f80d892 https://github.com/router-for-me/CLIProxyAPI/releases/download/v8.1.20/CLIProxyAPI_8.1.20_linux_amd64.tar.gz /tmp/cpa.tar.gz
+RUN mkdir -p /out && tar -xzf /tmp/cpa.tar.gz -C /out cli-proxy-api
 
 FROM quay.io/pypa/manylinux2014_x86_64@sha256:87d00d62fe5a878c2ac82a1b6dd025b930ff665db6204298eff11f5d13cd0c35 AS build
 COPY --from=go-toolchain /usr/local/go /usr/local/go
@@ -35,7 +38,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     cd /out/release && sha256sum "$archive" > checksums.txt && sha256sum --check checksums.txt
 
 FROM package AS integration
-COPY --from=cpa /CLIProxyAPI/CLIProxyAPI /usr/local/bin/CLIProxyAPI
+COPY --from=cpa /out/cli-proxy-api /usr/local/bin/CLIProxyAPI
 ENV CPA_TEST_BINARY=/usr/local/bin/CLIProxyAPI
 ENV CPA_TEST_PLUGIN=/out/account-watcher.so
 ENV CPA_TEST_RELEASE_DIR=/out/release
