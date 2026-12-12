@@ -27,15 +27,22 @@ func TestCPAIntegration(t *testing.T) {
 		t.Fatal("CPA_TEST_BINARY and CPA_TEST_PLUGIN are required")
 	}
 	dir := t.TempDir()
-	pluginDir := filepath.Join(dir, "plugins", "linux", runtime.GOARCH)
-	if err := os.MkdirAll(pluginDir, 0700); err != nil {
-		t.Fatal(err)
+	var store *httptest.Server
+	pluginConfig := "  configs:\n    account-watcher:\n      enabled: true\n"
+	if releaseDir := os.Getenv("CPA_TEST_RELEASE_DIR"); releaseDir != "" {
+		store = releaseStoreFixture(t, releaseDir)
+		pluginConfig = fmt.Sprintf("  store-sources:\n  - %q\n", store.URL+"/registry.json")
+	} else {
+		pluginDir := filepath.Join(dir, "plugins", "linux", runtime.GOARCH)
+		if err := os.MkdirAll(pluginDir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		shared, err := os.ReadFile(plugin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFixture(t, filepath.Join(pluginDir, "account-watcher.so"), shared)
 	}
-	shared, err := os.ReadFile(plugin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeFixture(t, filepath.Join(pluginDir, "account-watcher.so"), shared)
 
 	var primaryHits, fallbackHits, failedTargetHits atomic.Int32
 	upstream := func(primary bool) *httptest.Server {
@@ -92,7 +99,11 @@ func TestCPAIntegration(t *testing.T) {
 	listener.Close()
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
 	reports := setupReportFixture(t, base)
-	writeFixture(t, cert, append(reports.certs, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: hooks.Certificate().Raw})...))
+	certs := append(reports.certs, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: hooks.Certificate().Raw})...)
+	if store != nil {
+		certs = append(certs, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: store.Certificate().Raw})...)
+	}
+	writeFixture(t, cert, certs)
 	cfgPath := filepath.Join(dir, "config.yaml")
 	writeFixture(t, cfgPath, []byte(fmt.Sprintf(`server:
   host: "127.0.0.1"
@@ -116,11 +127,8 @@ observability:
 plugins:
   enabled: true
   dir: %q
-  configs:
-    account-watcher:
-      enabled: true
-
-`, port, filepath.Join(dir, "auth"), filepath.Join(dir, "plugins"))))
+%s
+`, port, filepath.Join(dir, "auth"), filepath.Join(dir, "plugins"), pluginConfig)))
 	authDir := filepath.Join(dir, "auth")
 	if err := os.MkdirAll(authDir, 0700); err != nil {
 		t.Fatal(err)
@@ -166,6 +174,11 @@ plugins:
 		}
 	}()
 	start()
+	if store != nil && installReleaseFixture(t, base, store.URL+"/registry.json") {
+		stop()
+		stop = nil
+		start()
+	}
 	settingsPath := "/v0/management" + managementBase + "/settings"
 	testPath := "/v0/management" + managementBase + "/test-connection"
 	reportPath := "/v0/management" + reportSettingsRoute

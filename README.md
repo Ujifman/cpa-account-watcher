@@ -1,16 +1,19 @@
 # Account Watcher for CLIProxyAPI
 
-Нативный плагин для standalone CLIProxyAPI. Сообщает о пороге ошибок upstream-аккаунта, активной паузе хотя бы одной его модели и пересечении порогов остатка квоты. Поддерживает несколько получателей, включая Telegram, Rocket.Chat и JSON-вебхуки.
+Account Watcher monitors upstream accounts in CLIProxyAPI. It sends alerts about error spikes, model cooldowns, and low remaining quota. It can also send scheduled PNG reports showing account status, quota windows, and reset times.
 
-## Сборка и запуск
+## Compatibility
 
-Целевой хост — CLIProxyAPI **v8.1.20** с поддержкой плагинов, Linux amd64. Сборка в Docker прогоняет Go-тесты и проверку загрузки в CPA с локальными заглушками.
+- **CLIProxyAPI v8.1.20**, standalone, with native plugin support.
+- **Linux amd64**, glibc 2.17 or newer. Use the standard glibc build of CLIProxyAPI.
+- Quota alerts and report figures require a QuotaProvider that returns quota data for the account.
+- The current plugin interface and message text are in Russian. This guide includes the corresponding menu labels.
 
-```sh
-docker build --platform linux/amd64 --target artifact --output type=local,dest=dist .
-```
+## Install
 
-Поместите `dist/account-watcher.so` в `<plugins.dir>/linux/amd64/`, затем включите плагин:
+Download the Linux amd64 ZIP and `checksums.txt` from the same [GitHub release](https://github.com/Ujifman/cpa-plugin-account-watcher/releases). Verify the archive with `sha256sum -c checksums.txt`, extract `account-watcher.so`, and place it in `<plugins.dir>/linux/amd64/`.
+
+Enable the plugin and usage statistics in the CLIProxyAPI configuration:
 
 ```yaml
 plugins:
@@ -23,23 +26,55 @@ observability:
     usage-statistics-enabled: true
 ```
 
-- `ACCOUNT_WATCHER_CPA_KEY` — действующий management-ключ для чтения состояния. Если переменная не задана, используется `MANAGEMENT_PASSWORD`. Хеш ключа из YAML не подходит.
-- `ACCOUNT_WATCHER_CPA_URL` — локальный адрес Management API, по умолчанию `http://127.0.0.1:8317`. Доступ разрешён только через loopback.
-- `ACCOUNT_WATCHER_DATA_DIR` — каталог настроек, по умолчанию `plugins/data/account-watcher` относительно рабочего каталога CPA. Для Docker обеспечьте постоянный том. В `settings.json` хранятся секреты вебхуков, поэтому доступ к каталогу должен быть ограничен.
+Set the server-side environment variables as needed, then restart CLIProxyAPI.
 
-В Management Center откройте **Account Watcher**, введите ключ управления, укажите пороги и получателей, сохраните настройки и нажмите **Test Connection** напротив нужного получателя. В тестовом сообщении будут имена аккаунтов, которые вернул CLIProxyAPI. Статус принятия запроса не заменяет проверку сообщения в чате.
+| Variable | Purpose |
+| --- | --- |
+| `ACCOUNT_WATCHER_CPA_KEY` | Plain-text CLIProxyAPI management key used by the plugin to read account and quota data. Defaults to `MANAGEMENT_PASSWORD`. |
+| `ACCOUNT_WATCHER_CPA_URL` | Loopback Management API address. Defaults to `http://127.0.0.1:8317`. |
+| `ACCOUNT_WATCHER_DATA_DIR` | Writable settings directory. Defaults to `plugins/data/account-watcher` relative to the CLIProxyAPI working directory. Mount it on a persistent volume when using Docker. |
 
-## Плановые сводки
+Open **Account Watcher** in the CLIProxyAPI Management Center and enter your management key. Restrict access to the settings directory because it holds webhook credentials and bot tokens.
 
-В разделе **Сводки по расписанию** добавьте чаты, включите отправку и сохраните настройки. У каждого чата свои пять полей cron и часовой пояс IANA. Например, `0 9 * * 1-5` с `Europe/Moscow` отправляет сводку в 09:00 по московскому времени в будни. По умолчанию сводки выключены. Прошедшие запуски после простоя не воспроизводятся.
+## Configure alerts
 
-- **Telegram** — укажите Chat ID и токен бота, которому разрешено отправлять фото в чат.
-- **Rocket.Chat** — укажите HTTPS-адрес сервера, ID комнаты, ID пользователя и его токен. У пользователя должно быть право отправлять файлы в комнату. Для закрытых сводок включите защиту файлов и ограничение доступа участниками комнаты. [Настройки файлов Rocket.Chat](https://docs.rocket.chat/docs/file-storage)
+Set the number of errors and a window in seconds. The plugin also alerts when an account enters a cooldown affecting at least one model. For quota alerts, enter up to ten distinct remaining-quota percentages, such as `30, 20, 10`.
 
-Секреты сводок хранятся отдельно в `reports.json` в том же каталоге данных. Сводка запрашивает квоты независимо от алертов. При недоступной квоте плагин отмечает отсутствие данных, не подставляя ноль.
+Under **Webhooks** (`Вебхуки`), add one or more recipients. Telegram uses a bot token and chat ID. Rocket.Chat alerts use an incoming webhook URL. A generic JSON webhook accepts an HTTPS URL and optional request headers. Save the settings and use **Test Connection** to check delivery and see which accounts the plugin can read.
 
-## Покрытие
+## Schedule PNG reports
 
-Сквозной тест подтверждает ошибки и паузы на файловых аккаунтах Kimi с локальным upstream, в том числе при потоковом failover. Плагин считает классифицируемые ошибки с привязкой к аккаунту. В CPA v8.1.20 callback usage не передаёт внутренний код классификации, поэтому неоднозначные ошибки без распознаваемого кода провайдера не считаются. Имена и паузы доступны для аккаунтов, которые CPA возвращает в `credentials`. В v8.1.20 ключи upstream из YAML не входят в этот список. Проценты квоты доступны для аккаунтов с QuotaProvider, который возвращает числовой остаток. Короткая пауза между опросами может остаться незамеченной. После исчерпания попыток доставки событие не ставится в очередь заново. Настройки сохраняются при перезапуске, окна подсчёта и состояние дедупликации начинаются заново.
+Under **Scheduled reports** (`Сводки по расписанию`), add chats and enable reports. Each chat has a five-field cron expression and an IANA time zone. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
 
-Требования, проектирование, HTTP-контракт и план находятся в `openspec/`.
+- **Telegram** needs a chat ID and a bot token with permission to post photos.
+- **Rocket.Chat** needs the HTTPS server URL, room ID, user ID, and a token with permission to upload files to that room. Configure [protected file storage](https://docs.rocket.chat/docs/file-storage) when report contents should be available only to room members.
+
+Reports read account and quota data at each run and use their own recipients and schedules. A confirmed zero remaining quota appears as `0%`. Unavailable data is labeled accordingly. A subscription validity date is displayed when available and is labeled separately from billing.
+
+## Operational notes
+
+The plugin can monitor the credential accounts returned by the CPA Management API. CLIProxyAPI v8.1.20 does not include upstream keys declared in YAML in that credential list. Only errors attributable to an upstream account and classifiable from the usage callback are counted. A short model cooldown can end between polls. Alert counters and deduplication state start fresh after a restart.
+
+## Build and contribute
+
+The build uses Docker with BuildKit. It runs `go vet`, race-enabled Go tests, and an isolated integration test against CLIProxyAPI v8.1.20 with local upstream and chat fixtures.
+
+```sh
+docker build --platform linux/amd64 --target artifact --output type=local,dest=dist .
+```
+
+Please include your CPA version, platform, steps to reproduce, and sanitized logs when reporting a bug. For changes to plugin behavior, update the relevant [OpenSpec requirements](openspec/specs/) and run the Docker checks.
+
+### Release packages
+
+[GitHub Actions](.github/workflows/ci.yml) verifies the build on a standard Ubuntu runner and produces a downloadable release artifact. A tag such as `v0.2.0` supplies the archive version. The package can also be generated locally:
+
+```sh
+docker build --platform linux/amd64 --target release --build-arg RELEASE_VERSION=0.2.0 --output type=local,dest=dist/release .
+```
+
+Use a tag that matches the version in the plugin metadata. Attach the platform ZIP and `checksums.txt` to the GitHub release. The ZIP includes the library at its root and license notices for the binary. Follow the [official registry submission guide](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store/blob/main/README.md#adding-a-plugin) to request a store listing.
+
+## License
+
+Account Watcher is available under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for private vulnerability reporting.

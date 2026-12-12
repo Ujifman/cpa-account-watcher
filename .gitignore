@@ -4,3 +4,12 @@
 /account-watcher.exe
 /account-watcher.so
 /account-watcher.h
+
+# Local CLIProxyAPI configuration and credentials
+.env
+.env.*
+/config.yaml
+/config.yml
+/auth/
+/settings.json
+/reports.json

@@ -1,4 +1,7 @@
-.git
-dist
-plugins
-openspec
+*
+!Dockerfile
+!go.mod
+!go.sum
+!*.go
+!ui.html
+!LICENSE

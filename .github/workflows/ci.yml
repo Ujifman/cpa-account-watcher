@@ -1,0 +1,43 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches:
+    - main
+    tags:
+    - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Build, test, and package
+      shell: bash
+      run: |
+        set -euo pipefail
+        args=()
+        if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+          args+=(--build-arg "RELEASE_VERSION=${GITHUB_REF_NAME#v}")
+        fi
+        docker build --platform linux/amd64 --target release \
+          --output type=local,dest=dist/release "${args[@]}" .
+        cd dist/release
+        sha256sum --check checksums.txt
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: account-watcher-linux-amd64
+        path: dist/release/*
+        if-no-files-found: error
+        retention-days: 7
+        compression-level: 0
