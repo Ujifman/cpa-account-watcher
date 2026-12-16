@@ -39,11 +39,15 @@ FROM build AS package
 ARG TARGETARCH
 COPY OFL.txt LICENSE README.md SECURITY.md CONTRIBUTING.md /out/package/
 COPY --chmod=0755 install.sh /out/package/install.sh
+COPY --from=go-toolchain /usr/share/common-licenses/Apache-2.0 /out/package/licenses/Apache-2.0.txt
 RUN bash -n /out/package/install.sh
 RUN --mount=type=cache,target=/go/pkg/mod \
     mkdir -p /out/package/licenses /out/release && \
     cp /out/account-watcher.so /out/package/ && \
     cp /usr/local/go/LICENSE /out/package/licenses/go.txt && \
+    yaml_dir="$(go list -m -f '{{.Dir}}' gopkg.in/yaml.v3)" && \
+    cp "$yaml_dir/LICENSE" /out/package/licenses/yaml.txt && \
+    cp "$yaml_dir/NOTICE" /out/package/licenses/yaml-notice.txt && \
     cp "$(go list -m -f '{{.Dir}}' github.com/robfig/cron/v3)/LICENSE" /out/package/licenses/robfig-cron.txt && \
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/image)/LICENSE" /out/package/licenses/golang-x-image.txt && \
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/text)/LICENSE" /out/package/licenses/golang-x-text.txt && \

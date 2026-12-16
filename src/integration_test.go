@@ -27,13 +27,14 @@ func TestCPAIntegration(t *testing.T) {
 		t.Fatal("CPA_TEST_BINARY and CPA_TEST_PLUGIN are required")
 	}
 	dir := t.TempDir()
+	pluginsRoot := filepath.Join(dir, "installed plugins")
 	var store *httptest.Server
 	pluginConfig := "  configs:\n    account-watcher:\n      enabled: true\n"
 	if releaseDir := os.Getenv("CPA_TEST_RELEASE_DIR"); releaseDir != "" {
 		store = releaseStoreFixture(t, releaseDir)
 		pluginConfig = fmt.Sprintf("  store-sources:\n  - %q\n", store.URL+"/registry.json")
 	} else {
-		pluginDir := filepath.Join(dir, "plugins", "linux", runtime.GOARCH)
+		pluginDir := filepath.Join(pluginsRoot, "linux", runtime.GOARCH)
 		if err := os.MkdirAll(pluginDir, 0700); err != nil {
 			t.Fatal(err)
 		}
@@ -104,7 +105,7 @@ func TestCPAIntegration(t *testing.T) {
 		certs = append(certs, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: store.Certificate().Raw})...)
 	}
 	writeFixture(t, cert, certs)
-	cfgPath := filepath.Join(dir, "config.yaml")
+	cfgPath := filepath.Join(dir, "service.yaml")
 	writeFixture(t, cfgPath, []byte(fmt.Sprintf(`server:
   host: "127.0.0.1"
   port: %d
@@ -128,14 +129,14 @@ plugins:
   enabled: true
   dir: %q
 %s
-`, port, filepath.Join(dir, "auth"), filepath.Join(dir, "plugins"), pluginConfig)))
+`, port, filepath.Join(dir, "auth"), pluginsRoot, pluginConfig)))
 	authDir := filepath.Join(dir, "auth")
 	if err := os.MkdirAll(authDir, 0700); err != nil {
 		t.Fatal(err)
 	}
 	writeFixture(t, filepath.Join(authDir, "primary.json"), []byte(fmt.Sprintf(`{"type":"kimi","email":"primary@example.invalid","access_token":"fixture-primary","base_url":%q,"priority":10,"expired":"2099-12-01T00:00:00Z"}`, primary.URL+"/v1")))
 	writeFixture(t, filepath.Join(authDir, "fallback.json"), []byte(fmt.Sprintf(`{"type":"kimi","email":"fallback@example.invalid","access_token":"fixture-fallback","base_url":%q,"priority":0,"expired":"2099-12-01T00:00:00Z"}`, fallback.URL+"/v1")))
-	dataDir := filepath.Join(dir, "state")
+	dataDir := filepath.Join(pluginsRoot, "data", pluginID)
 	var stop func()
 	start := func() {
 		logfile, err := os.CreateTemp(dir, "cpa-*.log")
@@ -145,7 +146,7 @@ plugins:
 		cmd := exec.Command(binary, "-config", cfgPath)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "ACCOUNT_WATCHER_CPA_URL="+reports.management.URL, "ACCOUNT_WATCHER_CPA_KEY=", "MANAGEMENT_PASSWORD=",
-			"ACCOUNT_WATCHER_DATA_DIR="+dataDir, "SSL_CERT_FILE="+cert, "HTTPS_PROXY="+reports.proxy.URL, "NO_PROXY=127.0.0.1,localhost")
+			"ACCOUNT_WATCHER_DATA_DIR=", "SSL_CERT_FILE="+cert, "HTTPS_PROXY="+reports.proxy.URL, "NO_PROXY=127.0.0.1,localhost")
 		cmd.Stdout, cmd.Stderr = logfile, logfile
 		if err = cmd.Start(); err != nil {
 			logfile.Close()
@@ -231,6 +232,11 @@ plugins:
 	cfgJSON, _ := json.Marshal(cfg)
 	if sc, raw = cpaRequest(t, base, "PUT", settingsPath, "fixture-management", cfgJSON); sc != 200 || bytes.Contains(raw, []byte(hooks.URL)) {
 		t.Fatalf("settings save: %d %s", sc, raw)
+	}
+	for _, file := range []string{"settings.json", "reports.json", connectionFile} {
+		if info, err := os.Stat(filepath.Join(dataDir, file)); err != nil || info.Mode().Perm() != 0600 {
+			t.Fatalf("private file %s missing or permissions incorrect in %s: %v", file, dataDir, err)
+		}
 	}
 	if sc, raw = cpaRequest(t, base, "POST", testPath, "fixture-management", []byte(`{"webhookId":"ok"}`)); sc != 200 {
 		t.Fatalf("test connection: %d %s", sc, raw)

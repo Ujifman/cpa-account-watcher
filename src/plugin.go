@@ -35,9 +35,12 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		pluginMu.Lock()
 		defer pluginMu.Unlock()
 		if running == nil {
-			dir := os.Getenv("ACCOUNT_WATCHER_DATA_DIR")
-			if dir == "" {
-				dir = filepath.Join("plugins", "data", pluginID)
+			dir, err := dataDirectory(cpaConfigPath(), raw)
+			if err != nil {
+				return nil, err
+			}
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				return nil, err
 			}
 			listener := os.Getenv("ACCOUNT_WATCHER_DEFAULT_URL")
 			base := os.Getenv("ACCOUNT_WATCHER_CPA_URL")

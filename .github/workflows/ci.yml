@@ -20,6 +20,10 @@ jobs:
       with:
         persist-credentials: false
     - run: node tests/ui_smoke.js
+    - name: Test installer
+      run: |
+        python3 -m pip install PyYAML==6.0.3
+        python3 tests/install_test.py
 
   linux:
     runs-on: ${{ matrix.runner }}

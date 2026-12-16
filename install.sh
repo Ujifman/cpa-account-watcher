@@ -21,7 +21,6 @@ unit=${1:-cpa.service}
 main_pid() { systemctl show "$unit" -p MainPID --value; }
 pid=$(main_pid)
 [[ $pid =~ ^[1-9][0-9]*$ ]] || fail "Start this service first: $unit"
-cwd=$(readlink -e "/proc/$pid/cwd")
 owner=$(stat -c '%u:%g' "/proc/$pid")
 drop=/etc/systemd/system/$unit.d/90-account-watcher.conf
 tmp=$(mktemp -d)
@@ -30,29 +29,34 @@ trap 'rm -rf -- "$tmp"' EXIT
 # Keep keys and YAML content out of the console.
 cp -- "$lib" "$tmp/account-watcher.so"
 lib=$tmp/account-watcher.so
-python3 -I - "$pid" "$cwd" "$tmp" "$lib" "$arch" <<'PY'
+cat >"$tmp/inspect_service.py" <<'PY'
 import ipaddress
 import os, sys
 from pathlib import Path
 import yaml
 
 proc = Path('/proc') / sys.argv[1]
-cwd, tmp, lib = map(Path, sys.argv[2:5])
-arch = sys.argv[5]
-machine = {'amd64': 62, 'arm64': 183}[arch]
-binary = lib.read_bytes()
-if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:20] == bytes([3, 0, machine, 0])
-        and b'ACCOUNT_WATCHER_DATA_DIR' in binary):
-    sys.exit(f'Expected the Account Watcher library for Linux {arch}.')
-args = (proc / 'cmdline').read_bytes().decode().split('\0')
+cwd = (proc / 'cwd').resolve(strict=True)
+tmp = Path(__file__).parent
+args = iter((proc / 'cmdline').read_bytes().decode().split('\0')[1:])
 config = 'config.yaml'
-for i, arg in enumerate(args):
+for arg in args:
+    if arg == '--':
+        break
     flag, sep, value = arg.partition('=')
     if flag in ('-config', '--config'):
-        config = value if sep else args[i+1]
+        config = (value if sep else next(args, '')) or config
 config = (cwd / config).resolve(strict=True)
 env = dict(s.split('=', 1) for s in (proc / 'environ').read_bytes().decode().split('\0') if '=' in s)
-data = env.get('ACCOUNT_WATCHER_DATA_DIR') or 'plugins/data/account-watcher'
+
+def service_path(value):
+    value = value.strip()
+    if value.startswith('~'):
+        home = env.get('HOME')
+        if not home:
+            sys.exit('The CPA service needs HOME to expand ~ in directory paths.')
+        value = os.path.join(home, value[1:].lstrip('/\\').replace('\\', '/'))
+    return cwd / value
 
 def parse(text):
     try:
@@ -105,11 +109,30 @@ def enable(text, path):
     return result
 
 source = config.read_bytes()
-(tmp / 'original').write_bytes(source)
 text = source.decode()
 cfg, _ = parse(text)
 if not isinstance(cfg, dict):
     sys.exit('Expected a CPA configuration mapping.')
+plugins = cfg.get('plugins', {})
+root = service_path((plugins.get('dir') or '').strip() or 'plugins')
+configured = plugins.get('configs', {}).get('account-watcher', {}).get('data-dir')
+automatic = service_path(configured) if configured and configured.strip() else root / 'data' / 'account-watcher'
+override = env.get('ACCOUNT_WATCHER_DATA_DIR')
+data = cwd / override if override else automatic
+
+# Re-evaluate the live process after restart, including externally supplied overrides.
+if sys.argv[2] == 'verify':
+    if str(config) != (tmp / 'config').read_text() or os.path.abspath(data) != sys.argv[3]:
+        sys.exit('The restarted service uses a different configuration or data directory.')
+    sys.exit(0)
+
+lib, arch = Path(sys.argv[2]), sys.argv[3]
+machine = {'amd64': 62, 'arm64': 183}[arch]
+binary = lib.read_bytes()
+if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:20] == bytes([3, 0, machine, 0])
+        and b'ACCOUNT_WATCHER_DATA_DIR' in binary):
+    sys.exit(f'Expected the Account Watcher library for Linux {arch}.')
+(tmp / 'original').write_bytes(source)
 text = enable(text, ['plugins', 'enabled'])
 text = enable(text, ['plugins', 'configs', 'account-watcher', 'enabled'])
 text = enable(text, ['observability', 'usage', 'usage-statistics-enabled'])
@@ -129,21 +152,26 @@ if host != 'localhost':
         address = ipaddress.ip_address('::1' if address.version == 6 else '127.0.0.1')
     host = f'[{address}]' if address.version == 6 else str(address)
 (tmp / 'url').write_text(f'{scheme}://{host}:{port}')
-plugins = cfg.get('plugins', {}).get('dir') or 'plugins'
 (tmp / 'new').write_text(text)
-for name, path in [('config', config), ('plugins', cwd / plugins), ('data', cwd / data)]:
+for name, path in [('config', config), ('plugins', root), ('automatic', automatic), ('data', data)]:
     if any(ord(c) < 32 for c in str(path)):
         sys.exit('Invalid path.')
     (tmp / name).write_text(os.path.abspath(path))
 PY
+python3 -I "$tmp/inspect_service.py" "$pid" "$lib" "$arch"
 
 config=$(<"$tmp/config")
 dest=$(<"$tmp/plugins")/linux/$arch/account-watcher.so
 default=$(<"$tmp/data")
+automatic=$(<"$tmp/automatic")
 address=$(<"$tmp/url")
 echo "Local Management API address from CPA settings: $address"
 echo "Service: $unit, configuration: $config"
 echo "Library: $dest"
+if [[ $default != "$automatic" ]]; then
+    echo "Automatic data directory: $automatic"
+    echo "Service override ACCOUNT_WATCHER_DATA_DIR: $default"
+fi
 printf 'Data directory ACCOUNT_WATCHER_DATA_DIR [Enter — %s]: ' "$default"
 read -r data
 data=${data:-$default}
@@ -171,13 +199,28 @@ for path in "$dest" "$drop"; do
 done
 if [[ -e $drop ]]; then
     grep -Fxq '# Managed by Account Watcher' "$drop" || fail "Refusing to overwrite custom file $drop"
+    # Older installers wrote both variables. Preserve any manual additions by stopping here.
+    if ! awk '
+        $0 == "# Managed by Account Watcher" || $0 == "[Service]" || /^[[:space:]]*$/ { next }
+        /^Environment="ACCOUNT_WATCHER_DEFAULT_URL=[^"]*"$/ && !seen_config++ { next }
+        /^Environment="ACCOUNT_WATCHER_DATA_DIR=[^"]*"$/ && !seen_data++ { next }
+        { exit 1 }
+    ' "$drop"; then
+        fail "Move custom settings to a separate systemd drop-in before updating $drop"
+    fi
 fi
-cat >"$tmp/env" <<EOF
-# Managed by Account Watcher
-[Service]
-Environment="ACCOUNT_WATCHER_DEFAULT_URL=$address"
-Environment="ACCOUNT_WATCHER_DATA_DIR=${data//%/%%}"
-EOF
+# Keep a previous installer override, but do not copy an external setting into our drop-in.
+managed=false
+if [[ -f $drop ]] && grep -Fq 'Environment="ACCOUNT_WATCHER_DATA_DIR=' "$drop"; then
+    managed=true
+fi
+if [[ $data == "$automatic" && $default != "$automatic" && $managed == false ]]; then
+    fail 'Remove the external ACCOUNT_WATCHER_DATA_DIR setting before switching to automatic storage.'
+fi
+printf '# Managed by Account Watcher\n[Service]\nEnvironment="ACCOUNT_WATCHER_DEFAULT_URL=%s"\n' "$address" >"$tmp/env"
+if [[ $data != "$automatic" && ( $data != "$default" || $managed == true ) ]]; then
+    printf 'Environment="ACCOUNT_WATCHER_DATA_DIR=%s"\n' "${data//%/%%}" >>"$tmp/env"
+fi
 
 echo 'The installer will enable plugins.enabled, plugins.configs.account-watcher.enabled and observability.usage.usage-statistics-enabled.'
 printf 'Install and restart %s? [y/N] ' "$unit"
@@ -240,8 +283,8 @@ systemctl start "$unit"
 hash=$(sha256sum <"$lib")
 for i in {1..30}; do
     pid=$(main_pid)
-    if [[ $pid != 0 ]] && grep -Fq "cliproxy-plugin-account-watcher-${hash:0:32}.so" "/proc/$pid/maps" 2>/dev/null &&
-        grep -Fzxq "ACCOUNT_WATCHER_DATA_DIR=$data" "/proc/$pid/environ"; then
+    if [[ $pid != 0 ]] && grep -Fq "cliproxy-plugin-account-watcher-${hash:0:32}.so" "/proc/$pid/maps" 2>/dev/null; then
+        python3 -I "$tmp/inspect_service.py" "$pid" verify "$data"
         trap 'rm -rf -- "$tmp"' EXIT
         echo "Account Watcher loaded. Settings directory: $data"
         if [[ ! -f $data/connection.json ]]; then
@@ -251,4 +294,4 @@ for i in {1..30}; do
     fi
     sleep 1
 done
-fail 'CPA did not load the expected library or environment variables'
+fail 'CPA did not load the expected library'

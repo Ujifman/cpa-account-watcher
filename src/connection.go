@@ -114,5 +114,5 @@ func (w *watcher) manageConnection(req managementRequest) managementResponse {
 	if cpa.validateCPAURL(conn.URL) != nil {
 		conn.URL = ""
 	}
-	return apiJSON(200, map[string]string{"source": source, "url": conn.URL})
+	return apiJSON(200, map[string]string{"source": source, "url": conn.URL, "dataDir": filepath.Dir(w.path)})
 }

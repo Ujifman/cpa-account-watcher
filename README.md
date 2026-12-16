@@ -22,6 +22,18 @@ unzip account-watcher_0.7.0_linux_amd64.zip -d account-watcher
 cd account-watcher
 ```
 
+### Data directory
+
+The store loads the library directly. The plugin and `install.sh` use the following order when choosing a directory at startup.
+
+1. A nonempty `ACCOUNT_WATCHER_DATA_DIR` in the CPA process environment.
+2. The optional `plugins.configs.account-watcher.data-dir` in the CPA configuration.
+3. `<plugins.dir>/data/account-watcher`. For example, `plugins.dir: /srv/cpa/plugins` gives `/srv/cpa/plugins/data/account-watcher`.
+
+The plugin finds the local configuration through the CPA `-config` or `--config` argument, then falls back to `config.yaml`. Both `-config file` and `-config=file` work. The default plugin root is `plugins`. Relative paths start at the CPA working directory. A leading `~` in a YAML path uses the service account's home directory. Restart CPA after changing paths.
+
+Check the active directory in the plugin settings after signing in. The CPA account needs read and write access. Keep the directory private (mode `0700`) and restrict its files to `0600`.
+
 ### Install with systemd
 
 Start with a running CPA service. Install Bash, Python 3 with PyYAML (`python3-yaml` on Debian) and `flock`. Run the following command from the extracted directory.
@@ -32,9 +44,11 @@ sudo bash install.sh
 
 For another unit, run `sudo bash install.sh proxy.service`. Review the detected paths and confirm the restart during a maintenance window. Restarting CPA disconnects active clients.
 
-The installer reads the CPA listener and TLS settings. Press Enter to accept the suggested data directory or enter an absolute path. The default is `plugins/data/account-watcher` relative to the CPA working directory. On upgrades, it keeps the running service's `ACCOUNT_WATCHER_DATA_DIR` if set. This directory holds `settings.json`, `reports.json` and the saved management key in `connection.json`. The installer refuses to switch away from existing data.
+Press Enter to accept the displayed directory or type an absolute path. Choosing the automatic path leaves `ACCOUNT_WATCHER_DATA_DIR` unset. A custom selection is saved in `90-account-watcher.conf`. On upgrades, the prompt respects an existing service override. The installer refuses to switch away from existing data.
 
-Confirming the restart interrupts active connections. The installer backs up the configuration, existing library and managed systemd drop-in under `/var/backups/account-watcher.*`, enables the settings below and sets `ACCOUNT_WATCHER_DATA_DIR` in `90-account-watcher.conf`. If startup or the library check fails, it attempts to restore the previous files and restart CPA.
+The installer backs up affected files under `/var/backups/account-watcher.*`, enables the settings below and saves the detected CPA listener in `ACCOUNT_WATCHER_DEFAULT_URL`. It checks the library and effective path after restart and attempts to restore the previous files if startup or verification fails.
+
+**Switching to automatic storage.** Stop CPA, back up your files and put `settings.json`, `reports.json` and `connection.json`, if present, in the new directory. Preserve ownership and permissions. Remove the old `ACCOUNT_WATCHER_DATA_DIR` assignment from the service drop-in and check for a YAML `data-dir` override. Keep `ACCOUNT_WATCHER_DEFAULT_URL`. Run `sudo systemctl daemon-reload` and start CPA with the updated library. Check the saved connection and schedules. The plugin never moves files automatically.
 
 ### Manual installation
 
@@ -59,7 +73,7 @@ Set the server-side environment variables as needed, then restart CLIProxyAPI.
 | --- | --- |
 | `ACCOUNT_WATCHER_CPA_KEY` | Plain-text CLIProxyAPI management key used by the plugin to read account and quota data. Defaults to `MANAGEMENT_PASSWORD`. |
 | `ACCOUNT_WATCHER_CPA_URL` | Management API address. Defaults to the listener detected by the installer, then `http://127.0.0.1:8317`. |
-| `ACCOUNT_WATCHER_DATA_DIR` | Writable settings directory. If unset, the plugin uses `plugins/data/account-watcher` relative to the CLIProxyAPI working directory. Mount it on a persistent volume when using Docker. |
+| `ACCOUNT_WATCHER_DATA_DIR` | Optional [data directory](#data-directory) override. Mount the directory on a persistent volume when using Docker. |
 | `ACCOUNT_WATCHER_DEFAULT_URL` | Exact local listener URL normally supplied by the installer. Only use the actual CPA scheme, local IP and port. |
 | `ACCOUNT_WATCHER_LANGUAGE` | Language for outbound alerts, test messages and PNG reports. Choose `en`, `ru`, `zh-CN`, `zh-TW`, `vi`, `ko` or `tr` and restart CPA. Unset keeps Russian for existing installations. |
 
@@ -71,7 +85,8 @@ Use a glibc-based CPA image with native plugins enabled. The example assumes the
 1. From the Compose directory, copy the extracted library into the host's plugin volume. Use your existing volume path if it differs.
 
     ```sh
-    mkdir -p plugins/linux/amd64 plugins/data/account-watcher
+    mkdir -p plugins/linux/amd64
+    mkdir -p -m 0700 plugins/data/account-watcher
     cp /path/to/extracted/account-watcher.so plugins/linux/amd64/
     ```
 
@@ -81,7 +96,6 @@ Use a glibc-based CPA image with native plugins enabled. The example assumes the
     services:
       cli-proxy-api:
         environment:
-          ACCOUNT_WATCHER_DATA_DIR: /CLIProxyAPI/plugins/data/account-watcher
           ACCOUNT_WATCHER_LANGUAGE: en
         volumes:
         - ./config.yaml:/CLIProxyAPI/config.yaml

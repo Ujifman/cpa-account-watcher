@@ -689,6 +689,12 @@
       #connection-dialog fieldset > button {
         margin-top: 10px;
       }
+      #data-dir {
+        display: block;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        user-select: all;
+      }
       #connection-dialog label[data-help]:not(.checkbox) {
         margin-top: 20px;
       }
@@ -1003,6 +1009,7 @@
         <h2 id="connection-title" data-i18n="connection"></h2>
         <p id="connection-source"></p>
         <p data-i18n="connectionNote"></p>
+        <p id="storage" hidden><span data-i18n="dataDir"></span><code id="data-dir"></code></p>
         <fieldset>
           <label data-tip="urlHelp">
             <span data-i18n="url"></span>
@@ -1224,7 +1231,8 @@
           testHelp: "Test Connection sends a list of visible accounts. Save the recipient first, then check the chat for the message.",
           remove: "Remove",
           removeHelp: "Remove the recipient from the list after saving.",
-          connectionNote: "The plugin needs a management key to read accounts and quotas while the panel is closed. It stores the URL and key in connection.json in the data directory chosen during installation.",
+          connectionNote: "The plugin needs a management key to read accounts and quotas while the panel is closed. It saves the URL and key in connection.json.",
+          dataDir: "Plugin data directory",
           urlHelp: "Use the configured CPA server address or loopback, including protocol and port. Omit /v0/management. The installer detects the address automatically.",
           url: "Management API URL",
           useKeyHelp: "Check access to accounts and save your sign-in key on the server.",
@@ -1402,7 +1410,8 @@
           testHelp: "发送包含可见账号列表的测试消息。请先保存接收人，然后在聊天中确认。",
           remove: "删除",
           removeHelp: "保存后从列表中移除接收人。",
-          connectionNote: "面板关闭后，插件需要管理密钥来读取账号和配额。地址和密钥保存在安装时选择的数据目录下的 connection.json 文件中。",
+          connectionNote: "面板关闭后，插件需要管理密钥来读取账号和配额。地址和密钥保存在 connection.json 文件中。",
+          dataDir: "插件数据目录",
           urlHelp: "使用 CPA 配置中的服务器地址或回环地址，包含协议和端口，省略 /v0/management。安装程序会自动检测地址。",
           url: "管理 API 地址",
           useKeyHelp: "验证账号访问权限，并将登录密钥保存到服务器。",
@@ -1580,7 +1589,8 @@
           testHelp: "傳送包含可見帳號清單的測試訊息。請先儲存收件者，再到聊天室確認。",
           remove: "移除",
           removeHelp: "儲存後從清單移除收件者。",
-          connectionNote: "面板關閉後，外掛需要管理金鑰來讀取帳號和配額。網址和金鑰儲存在安裝時選取的資料目錄下的 connection.json 檔案中。",
+          connectionNote: "面板關閉後，外掛需要管理金鑰來讀取帳號和配額。網址和金鑰儲存在 connection.json 檔案中。",
+          dataDir: "外掛資料目錄",
           urlHelp: "使用 CPA 設定中的伺服器位址或回送位址，包含通訊協定與連接埠，省略 /v0/management。安裝程式會自動偵測。",
           url: "管理 API 網址",
           useKeyHelp: "驗證帳號存取權限，並將登入金鑰儲存到伺服器。",
@@ -1758,7 +1768,8 @@
           testHelp: "Gửi thử danh sách tài khoản hiển thị. Lưu người nhận trước rồi kiểm tra tin nhắn.",
           remove: "Xóa",
           removeHelp: "Xóa người nhận khỏi danh sách sau khi lưu.",
-          connectionNote: "Khi bảng điều khiển đóng, plugin cần khóa quản trị để đọc tài khoản và hạn mức. Địa chỉ và khóa được lưu trong connection.json tại thư mục dữ liệu đã chọn lúc cài đặt.",
+          connectionNote: "Khi bảng điều khiển đóng, plugin cần khóa quản trị để đọc tài khoản và hạn mức. Địa chỉ và khóa được lưu trong connection.json.",
+          dataDir: "Thư mục dữ liệu của plugin",
           urlHelp: "Nhập địa chỉ máy chủ CPA đã cấu hình hoặc loopback, kèm giao thức và cổng. Bỏ /v0/management. Trình cài đặt tự phát hiện địa chỉ.",
           url: "URL API quản trị",
           useKeyHelp: "Kiểm tra quyền truy cập tài khoản và lưu khóa đăng nhập trên máy chủ.",
@@ -1936,7 +1947,8 @@
           testHelp: "표시되는 계정 목록을 테스트 메시지로 보냅니다. 수신자를 먼저 저장하고 채팅을 확인하세요.",
           remove: "삭제",
           removeHelp: "저장하면 목록에서 수신자가 삭제됩니다.",
-          connectionNote: "패널이 닫혀 있을 때 계정과 할당량을 읽으려면 관리 키가 필요합니다. 주소와 키는 설치 시 선택한 데이터 디렉터리의 connection.json에 저장됩니다.",
+          connectionNote: "패널이 닫혀 있을 때 계정과 할당량을 읽으려면 관리 키가 필요합니다. 주소와 키는 connection.json에 저장됩니다.",
+          dataDir: "플러그인 데이터 디렉터리",
           urlHelp: "설치 시 자동 감지된 CPA 서버 주소 또는 루프백 주소에 프로토콜과 포트를 포함하세요. /v0/management는 제외하세요.",
           url: "관리 API 주소",
           useKeyHelp: "계정 접근을 확인하고 로그인 키를 서버에 저장합니다.",
@@ -2114,7 +2126,8 @@
           testHelp: "Görünen hesap listesini test mesajı olarak gönderir. Önce alıcıyı kaydedin, ardından sohbeti kontrol edin.",
           remove: "Kaldır",
           removeHelp: "Kaydedince alıcıyı listeden kaldırır.",
-          connectionNote: "Panel kapalıyken hesapları ve kotaları okumak için yönetim anahtarı gerekir. Adres ve anahtar kurulumda seçilen veri dizinindeki connection.json dosyasına kaydedilir.",
+          connectionNote: "Panel kapalıyken hesapları ve kotaları okumak için yönetim anahtarı gerekir. Adres ve anahtar connection.json dosyasına kaydedilir.",
+          dataDir: "Eklenti veri dizini",
           urlHelp: "CPA yapılandırmasındaki sunucu veya loopback adresini protokol ve portla girin. /v0/management yolunu eklemeyin. Kurulum adresi otomatik algılar.",
           url: "Yönetim API adresi",
           useKeyHelp: "Hesaplara erişimi doğrular ve giriş anahtarını sunucuya kaydeder.",
@@ -2292,7 +2305,8 @@
           testHelp: "Отправляет тестовое сообщение с видимыми плагину аккаунтами. Сначала сохраните получателя. Проверьте, что сообщение появилось в чате.",
           remove: "Удалить",
           removeHelp: "Исключает получателя из списка. Изменения вступят в силу после сохранения.",
-          connectionNote: "Для чтения аккаунтов и квот при закрытой панели плагину нужен ключ управления. Адрес и ключ сохраняются в файле connection.json в каталоге данных, выбранном при установке.",
+          connectionNote: "Для чтения аккаунтов и квот при закрытой панели плагину нужен ключ управления. Адрес и ключ сохраняются в файле connection.json.",
+          dataDir: "Каталог данных плагина",
           urlHelp: "Укажите адрес сервера из конфигурации CPA или loopback с протоколом и портом, без пути /v0/management. Установщик определяет адрес автоматически.",
           url: "Адрес Management API",
           useKeyHelp: "Проверяет доступ к аккаунтам и сохраняет на сервере ключ, с которым вы вошли в плагин.",
@@ -2728,6 +2742,8 @@
         try {
           const result = await api('/connection', input ? 'PUT' : 'GET', input);
           showConnection(result.source);
+          byId('data-dir').textContent = result.dataDir || '';
+          byId('storage').hidden = !result.dataDir;
           managementURL.value = result.url || '';
           if (input) {
             backgroundKey.value = '';
@@ -2735,7 +2751,11 @@
             connectionResult.textContent = input.clear ? t('resetDone') : t('verified');
           }
         } catch (error) {
-          if (!input) showConnection(null);
+          if (!input) {
+            showConnection(null);
+            byId('storage').hidden = true;
+            byId('data-dir').textContent = '';
+          }
           connectionResult.textContent = error.message;
         } finally {
           connectionFields.disabled = false;

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -94,8 +95,13 @@ func TestBackgroundKeyLifecycle(t *testing.T) {
 		if result.StatusCode != status || bytes.Contains(result.Body, []byte("secret")) {
 			t.Fatalf("unexpected connection response, status %d", result.StatusCode)
 		}
+		var data map[string]string
+		if status == 200 && (json.Unmarshal(result.Body, &data) != nil || data["dataDir"] != dir) {
+			t.Fatal("connection response must show the active data directory")
+		}
 	}
 	request("GET", "", 200)
+	request("PUT", `{"key":"saved-secret","dataDir":"/other"}`, 400)
 	request("PUT", `{"key":"saved-secret","url":"`+server.URL+`/"}`, 200)
 	request("PUT", `{"key":"saved-secret","url":"https://example.invalid"}`, 400)
 	if conn, _ := client.connection(); conn.URL != server.URL {

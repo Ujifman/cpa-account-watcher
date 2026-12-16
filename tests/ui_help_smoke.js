@@ -55,11 +55,12 @@
  let reports = {enabled:true,recipients:[]};
  let firstReportRead = true;
  let keySource = 'missing';
+ const dataDir = '/plugins/data/<em>測試</em>/' + 'a'.repeat(100);
  window.fetch = async (path, req) => {
   requests.push({path, method:req.method, body:req.body && JSON.parse(req.body)});
   if (path.endsWith('/connection')) {
    if (req.method === 'PUT') keySource = JSON.parse(req.body).clear ? 'missing' : 'settings';
-   return new Response(JSON.stringify({source:keySource,url:'http://127.0.0.1:8431'}));
+   return new Response(JSON.stringify({source:keySource,url:'http://127.0.0.1:8431',dataDir}));
   }
   if (path.endsWith('/reports/send')) return new Response('{"sent":true,"accountsFailed":false}');
   if (path.endsWith('/reports/settings')) {
@@ -144,6 +145,12 @@
  escape();
  await $('open-connection').onclick();
  checkVisibleControls();
+ for (const lang of languages) {
+  choose(lang);
+  assert(visible($('storage')) && $('storage').querySelector('span').textContent === translations[lang].dataDir, 'Data directory label ' + lang);
+  assert($('data-dir').textContent === dataDir && !$('data-dir').childElementCount, 'Literal data directory ' + lang);
+  assert($('data-dir').scrollWidth <= $('data-dir').clientWidth, 'Data directory causes horizontal overflow ' + lang);
+ }
  assert($('management-url').value.endsWith(':8431'), 'Адрес из настроек не загружен');
  $('management-url').value = 'http://127.0.0.1:9001';
  await $('use-login').onclick();
