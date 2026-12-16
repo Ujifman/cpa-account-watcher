@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -16,6 +17,8 @@ import (
 const pluginID = "account-watcher"
 const managementBase = "/plugins/" + pluginID
 const resourcePath = "/v0/resource/plugins/" + pluginID + "/ui"
+
+const watcherLogo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#285ad8"/><g transform="translate(4 4)" fill="none" stroke="white" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.4-4.3 5.9-7 10-7s7.6 2.7 10 7c-2.4 4.3-5.9 7-10 7S4.4 16.3 2 12Z"/><path d="M6.5 12h2.7l1.8-3.1 2.1 6.2 1.7-3.1h2.7"/></g></svg>`
 
 //go:embed ui.html
 var page []byte
@@ -33,7 +36,11 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 			if dir == "" {
 				dir = filepath.Join("plugins", "data", pluginID)
 			}
+			listener := os.Getenv("ACCOUNT_WATCHER_DEFAULT_URL")
 			base := os.Getenv("ACCOUNT_WATCHER_CPA_URL")
+			if base == "" {
+				base = listener
+			}
 			if base == "" {
 				base = "http://127.0.0.1:8317"
 			}
@@ -42,6 +49,10 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 				key = os.Getenv("MANAGEMENT_PASSWORD")
 			}
 			cpa, delivery := newCPA(base, key), newDelivery()
+			cpa.listenerURL = listener
+			if err := cpa.loadConnection(filepath.Join(dir, connectionFile)); err != nil {
+				return nil, err
+			}
 			w, err := newWatcher(filepath.Join(dir, "settings.json"), cpa, delivery)
 			if err != nil {
 				return nil, err
@@ -51,7 +62,12 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 			running = w
 		}
 		return map[string]any{"schema_version": 12,
-			"metadata":     map[string]any{"Name": "Account Watcher", "Version": "0.2.0", "Author": "Ujifman", "GitHubRepository": "https://github.com/Ujifman/cpa-plugin-account-watcher", "Description": "Upstream account health alerts and scheduled quota reports"},
+			"metadata": map[string]any{
+				"Name": "Account Watcher", "Version": "0.6.2", "Author": "Ujifman",
+				"GitHubRepository": "https://github.com/Ujifman/cpa-account-watcher",
+				"Logo":             "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(watcherLogo)),
+				"Description":      "Upstream account health alerts and scheduled quota reports",
+			},
 			"capabilities": map[string]bool{"management_api": true, "usage_plugin": true}}, nil
 
 	case "plugin.quiesce":
@@ -60,9 +76,12 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 	case "management.register":
 		return map[string]any{
 			"routes": []map[string]string{
+				{"Method": "GET", "Path": connectionRoute},
+				{"Method": "PUT", "Path": connectionRoute},
 				{"Method": "GET", "Path": managementBase + "/settings"},
 				{"Method": "PUT", "Path": managementBase + "/settings"},
 				{"Method": "POST", "Path": managementBase + "/test-connection"},
+				{"Method": "POST", "Path": reportSendRoute},
 				{"Method": "GET", "Path": reportSettingsRoute},
 				{"Method": "PUT", "Path": reportSettingsRoute}},
 			"resources": []map[string]string{{"Path": "/ui", "Menu": "Account Watcher", "Description": "Уведомления об аккаунтах и квотах"}},
@@ -144,9 +163,15 @@ func apiError(status int, message string) managementResponse {
 
 func (w *watcher) manage(req managementRequest) managementResponse {
 	switch req.Path {
-	case reportSettingsRoute, "/v0/management" + reportSettingsRoute:
+	case connectionRoute, "/v0/management" + connectionRoute:
+		return w.manageConnection(req)
+
+	case reportSettingsRoute, "/v0/management" + reportSettingsRoute, reportSendRoute, "/v0/management" + reportSendRoute:
 		if w.reports == nil {
 			return apiError(503, "Account Watcher reports are not running")
+		}
+		if req.Path == reportSendRoute || req.Path == "/v0/management"+reportSendRoute {
+			return w.reports.sendNow(req)
 		}
 		return w.reports.manage(req)
 

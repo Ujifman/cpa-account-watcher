@@ -144,7 +144,7 @@ plugins:
 		}
 		cmd := exec.Command(binary, "-config", cfgPath)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "ACCOUNT_WATCHER_CPA_URL="+reports.management.URL, "ACCOUNT_WATCHER_CPA_KEY=fixture-management",
+		cmd.Env = append(os.Environ(), "ACCOUNT_WATCHER_CPA_URL="+reports.management.URL, "ACCOUNT_WATCHER_CPA_KEY=", "MANAGEMENT_PASSWORD=",
 			"ACCOUNT_WATCHER_DATA_DIR="+dataDir, "SSL_CERT_FILE="+cert, "HTTPS_PROXY="+reports.proxy.URL, "NO_PROXY=127.0.0.1,localhost")
 		cmd.Stdout, cmd.Stderr = logfile, logfile
 		if err = cmd.Start(); err != nil {
@@ -180,6 +180,7 @@ plugins:
 		start()
 	}
 	settingsPath := "/v0/management" + managementBase + "/settings"
+	connectionPath := "/v0/management" + connectionRoute
 	testPath := "/v0/management" + managementBase + "/test-connection"
 	reportPath := "/v0/management" + reportSettingsRoute
 	sc, raw := waitForCPA(t, base, settingsPath)
@@ -191,6 +192,16 @@ plugins:
 	}
 	if sc, _ = cpaRequest(t, base, "GET", reportPath, "", nil); sc != 401 && sc != 403 {
 		t.Fatalf("protected reports route returned %d without a key", sc)
+	}
+	if sc, _ = cpaRequest(t, base, "PUT", connectionPath, "", []byte(`{"clear":true}`)); sc != 401 && sc != 403 {
+		t.Fatalf("protected connection route returned %d without a key", sc)
+	}
+	if sc, raw = cpaRequest(t, base, "GET", connectionPath, "fixture-management", nil); sc != 200 || !bytes.Contains(raw, []byte(`"missing"`)) {
+		t.Fatalf("expected unconfigured connection, status %d", sc)
+	}
+	sc, raw = cpaRequest(t, base, "PUT", connectionPath, "fixture-management", []byte(`{"key":"fixture-management"}`))
+	if sc != 200 || !bytes.Contains(raw, []byte(`"settings"`)) || bytes.Contains(raw, []byte("fixture-management")) {
+		t.Fatalf("could not save the background key privately, status %d", sc)
 	}
 	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
 	if sc != 200 || !bytes.Contains(raw, []byte(`"enabled":false`)) || !bytes.Contains(raw, []byte(`"recipients":[]`)) {
@@ -302,6 +313,29 @@ plugins:
 	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(true))
 	checkReportSave(t, sc, raw)
 	reports.expectReports(t)
+	reports.manual.Store(true)
+
+	// Ручной запуск должен работать и при выключенном общем расписании.
+	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(false))
+	checkReportSave(t, sc, raw)
+	var saved struct {
+		Recipients []publicScheduledRecipient `json:"recipients"`
+	}
+	if json.Unmarshal(raw, &saved) != nil || len(saved.Recipients) != 3 {
+		t.Fatal("cannot read manual report recipients")
+	}
+	sendPath := "/v0/management" + reportSendRoute
+	body, _ := json.Marshal(map[string]string{"recipientId": saved.Recipients[2].ID})
+	if sc, _ := cpaRequest(t, base, "POST", sendPath, "", body); sc != 401 && sc != 403 {
+		t.Fatalf("manual send without authorization: %d", sc)
+	}
+	sc, raw = cpaRequest(t, base, "POST", sendPath, "fixture-management", body)
+	if sc != 200 || !bytes.Contains(raw, []byte(`"sent":true`)) || len(reports.telegram) != 1 || len(reports.rocketChat) != 0 || reports.quota.Load() != 4 {
+		t.Fatalf("manual PNG: status %d, telegram %d, rocket %d, quota reads %d", sc, len(reports.telegram), len(reports.rocketChat), reports.quota.Load())
+	}
+	if caption := <-reports.telegram; !strings.Contains(caption, "Аккаунтов 2") || !strings.Contains(caption, "без квот 0") {
+		t.Fatal("manual report included a disabled account or missed the refreshed quota")
+	}
 }
 
 func writeFixture(t *testing.T, path string, data []byte) {

@@ -12,7 +12,7 @@ import (
 const (
 	reportQuotaWorkers = 4
 	reportTimeout      = 30 * time.Second
-	reportQuotaTimeout = 5 * time.Second
+	reportQuotaTimeout = 10 * time.Second
 )
 
 type reportState uint8
@@ -57,6 +57,14 @@ func collectReport(ctx context.Context, source telemetry) reportSnapshot {
 		return reportSnapshot{At: time.Now().UTC(), AccountsFailed: true}
 	}
 
+	// A temporary cooldown is still worth reporting. Only exclude switched-off credentials.
+	active := make([]observedAccount, 0, len(accounts))
+	for _, a := range accounts {
+		if a.State != reportDisabled {
+			active = append(active, a)
+		}
+	}
+	accounts = active
 	s := reportSnapshot{Accounts: make([]reportAccount, len(accounts))}
 	for i, a := range accounts {
 		name := a.Email
@@ -94,7 +102,7 @@ func collectReport(ctx context.Context, source telemetry) reportSnapshot {
 					return
 				}
 				a := accounts[i]
-				if a.QuotaPlugin == "" || a.Index == "" {
+				if a.Index == "" {
 					continue
 				}
 				quotaCtx, done := context.WithTimeout(ctx, reportQuotaTimeout)

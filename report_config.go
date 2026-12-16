@@ -21,6 +21,7 @@ var (
 
 type scheduledRecipient struct {
 	ID        string `json:"id"`
+	Disabled  bool   `json:"disabled,omitempty"`
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	Cron      string `json:"cron"`
@@ -192,6 +193,7 @@ func saveReportSettings(path string, s reportSettings) error {
 
 type publicScheduledRecipient struct {
 	ID       string `json:"id"`
+	Disabled bool   `json:"disabled"`
 	Name     string `json:"name"`
 	Type     string `json:"type"`
 	Cron     string `json:"cron"`
@@ -209,10 +211,10 @@ func (s reportSettings) public(now time.Time) any {
 	}{s.Enabled, make([]publicScheduledRecipient, 0, len(s.Recipients))}
 	for _, r := range s.Recipients {
 		p := publicScheduledRecipient{
-			ID: r.ID, Name: r.Name, Type: r.Type, Cron: r.Cron, Timezone: r.Timezone,
+			ID: r.ID, Disabled: r.Disabled, Name: r.Name, Type: r.Type, Cron: r.Cron, Timezone: r.Timezone,
 			ChatID: r.ChatID, RoomID: r.RoomID, UserID: r.UserID,
 		}
-		if s.Enabled {
+		if s.Enabled && !r.Disabled {
 			if schedule, err := parseReportSchedule(r); err == nil {
 				if next := schedule.Next(now.In(schedule.Location)); !next.IsZero() {
 					p.NextRun = next.Format(time.RFC3339)

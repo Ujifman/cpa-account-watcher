@@ -79,7 +79,7 @@ type reportCard struct {
 	continued                                          bool
 }
 
-type reportStats struct{ total, available, unavailable, disabled, unknown, paused, pauseUnknown, noQuotas int }
+type reportStats struct{ total, available, unavailable, unknown, paused, pauseUnknown, noQuotas int }
 
 type reportChip struct {
 	text string
@@ -102,8 +102,8 @@ func (s reportStats) chips() [3]reportChip {
 }
 
 func (s reportStats) caption() string {
-	return fmt.Sprintf("Аккаунтов %d · доступно %d · недоступно %d · отключено %d · статус неизвестен %d · без квот %d",
-		s.total, s.available, s.unavailable, s.disabled, s.unknown, s.noQuotas)
+	return fmt.Sprintf("Аккаунтов %d · доступно %d · недоступно %d · статус неизвестен %d · без квот %d",
+		s.total, s.available, s.unavailable, s.unknown, s.noQuotas)
 }
 
 func renderReport(ctx context.Context, s reportSnapshot, zone *time.Location) ([]reportPage, error) {
@@ -207,9 +207,6 @@ func layoutReportCards(ctx context.Context, s reportSnapshot, zone *time.Locatio
 		case reportUnavailable:
 			stats.unavailable++
 			card.status, card.tone = "Недоступен", reportRed
-		case reportDisabled:
-			stats.disabled++
-			card.status = "Отключён"
 		default:
 			stats.unknown++
 		}

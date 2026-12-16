@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,12 @@ type reportScheduleEntry struct {
 	next      time.Time
 }
 
+type reportRun struct {
+	recipient scheduledRecipient
+	manual    bool
+	cancel    context.CancelFunc
+}
+
 type reportScheduler struct {
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -51,7 +58,7 @@ type reportScheduler struct {
 
 	mu      sync.Mutex
 	entries map[string]*reportScheduleEntry
-	active  map[string]context.CancelFunc
+	active  map[string]reportRun
 }
 
 func newReportScheduler(parent context.Context, run func(ctx context.Context, r scheduledRecipient, slot time.Time)) *reportScheduler {
@@ -65,7 +72,7 @@ func newReportSchedulerWithClock(parent context.Context, run func(context.Contex
 	ctx, cancel := context.WithCancel(parent)
 	return &reportScheduler{
 		ctx: ctx, cancel: cancel, run: run, now: now,
-		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc),
+		wake: make(chan struct{}, 1), active: make(map[string]reportRun),
 	}
 }
 
@@ -80,6 +87,9 @@ func (s *reportScheduler) replace(cfg reportSettings) {
 	if cfg.Enabled {
 		now := s.now()
 		for _, r := range cfg.Recipients {
+			if r.Disabled {
+				continue
+			}
 			if old := s.entries[r.ID]; old != nil && old.recipient == r {
 				entries[r.ID] = old
 				continue
@@ -89,9 +99,14 @@ func (s *reportScheduler) replace(cfg reportSettings) {
 			}
 		}
 	}
-	for id, cancel := range s.active {
-		if entries[id] != s.entries[id] {
-			cancel()
+	for id, job := range s.active {
+		// Ручной запуск зависит от настроек чата, но не от общего выключателя расписания.
+		if job.manual {
+			if !slices.Contains(cfg.Recipients, job.recipient) {
+				job.cancel()
+			}
+		} else if entries[id] != s.entries[id] {
+			job.cancel()
 		}
 	}
 	s.entries = entries
@@ -135,7 +150,7 @@ func (s *reportScheduler) step() time.Duration {
 
 	now := s.now()
 	var delay time.Duration
-	for id, entry := range s.entries {
+	for _, entry := range s.entries {
 		slot := entry.next
 		if slot.IsZero() {
 			continue
@@ -143,11 +158,10 @@ func (s *reportScheduler) step() time.Duration {
 		if !slot.After(now) {
 			entry.next = entry.schedule.Next(now.In(entry.schedule.Location))
 			// Опоздание в пределах минуты допустимо, более старый слот пропускается.
-			if now.Sub(slot) < time.Minute && s.active[id] == nil {
-				ctx, cancel := context.WithCancel(s.ctx)
-				s.active[id] = cancel
-				s.wg.Add(1)
-				go s.execute(ctx, cancel, entry.recipient, slot)
+			if now.Sub(slot) < time.Minute {
+				if ctx, ok := s.beginLocked(entry.recipient, false); ok {
+					go s.execute(ctx, entry.recipient, slot)
+				}
 			}
 		}
 		if !entry.next.IsZero() {
@@ -160,15 +174,27 @@ func (s *reportScheduler) step() time.Duration {
 	return delay
 }
 
-func (s *reportScheduler) execute(ctx context.Context, cancel context.CancelFunc, r scheduledRecipient, slot time.Time) {
-	defer s.wg.Done()
-	defer func() {
-		cancel()
-		s.mu.Lock()
-		// Отмена не освобождает ID, пока работа действительно не завершится.
-		delete(s.active, r.ID)
-		s.mu.Unlock()
-	}()
+func (s *reportScheduler) beginLocked(r scheduledRecipient, manual bool) (context.Context, bool) {
+	if _, busy := s.active[r.ID]; busy || s.ctx.Err() != nil {
+		return nil, false
+	}
+	ctx, cancel := context.WithCancel(s.ctx)
+	s.active[r.ID] = reportRun{recipient: r, manual: manual, cancel: cancel}
+	s.wg.Add(1)
+	return ctx, true
+}
+
+func (s *reportScheduler) finish(id string) {
+	s.mu.Lock()
+	// Отмена не освобождает ID, пока работа действительно не завершится.
+	s.active[id].cancel()
+	delete(s.active, id)
+	s.mu.Unlock()
+	s.wg.Done()
+}
+
+func (s *reportScheduler) execute(ctx context.Context, r scheduledRecipient, slot time.Time) {
+	defer s.finish(r.ID)
 	if elapsed := s.now().Sub(slot); elapsed >= 0 && elapsed < time.Minute && ctx.Err() == nil {
 		s.run(ctx, r, slot)
 	}

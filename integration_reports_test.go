@@ -32,6 +32,7 @@ type reportFixture struct {
 	certs                     []byte
 	telegram, rocketChat      chan string
 	quota, failed             atomic.Int32
+	manual                    atomic.Bool
 }
 
 func setupReportFixture(t *testing.T, base string) *reportFixture {
@@ -55,9 +56,12 @@ func setupReportFixture(t *testing.T, base string) *reportFixture {
 			t.Errorf("invalid report PNG: %v", err)
 			return false
 		}
-		// 23% остатка на первом окне попадут в красную полосу внутри карточки.
-		// Сверяем пиксель готовой PNG, которую получил транспорт плагина.
-		if got := color.RGBAModel.Convert(img.At(reportMargin+reportInset+10, reportCardsTop+136)); got != reportRed.fg.C {
+		// Scheduled read: 23% left. Manual read: the fresh Codex response has 18% used.
+		want := reportRed.fg.C
+		if f.manual.Load() {
+			want = reportGreen.fg.C
+		}
+		if got := color.RGBAModel.Convert(img.At(reportMargin+reportInset+10, reportCardsTop+136)); got != want {
 			t.Errorf("report does not contain the expected quota bar: %v", got)
 			return false
 		}
@@ -165,6 +169,15 @@ func setupReportFixture(t *testing.T, base string) *reportFixture {
 		for _, file := range payload.Files {
 			file["quota_plugin_id"] = "fixture"
 		}
+		if f.manual.Load() && len(payload.Files) > 0 {
+			first := payload.Files[0]
+			first["quota_plugin_id"] = "plan-only"
+			first["provider"] = "codex"
+			first["id_token"] = map[string]string{"chatgpt_account_id": "workspace-1"}
+			payload.Files = append(payload.Files, map[string]any{
+				"name": "disabled.json", "disabled": true, "auth_index": "off", "quota_plugin_id": "fixture",
+			})
+		}
 		raw, err := json.Marshal(payload)
 		response.Body = io.NopCloser(bytes.NewReader(raw))
 		response.ContentLength = int64(len(raw))
@@ -172,13 +185,36 @@ func setupReportFixture(t *testing.T, base string) *reportFixture {
 		return err
 	}
 	f.management = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v8/management/plugins/plan-only/quota" {
+			fmt.Fprint(w, `{"subscription":{"tierName":"Plus"},"groups":[]}`)
+			return
+		}
+		if r.URL.Path == "/v8/management/requests/api-call" {
+			var request struct {
+				Index  string            `json:"auth_index"`
+				Method string            `json:"method"`
+				URL    string            `json:"url"`
+				Header map[string]string `json:"header"`
+			}
+			if r.Method != "POST" || r.Header.Get("Authorization") != "Bearer fixture-management" ||
+				json.NewDecoder(r.Body).Decode(&request) != nil || request.Index == "" || request.Method != "GET" ||
+				request.URL != "https://chatgpt.com/backend-api/wham/usage" || request.Header["Authorization"] != "Bearer $TOKEN$" ||
+				request.Header["Chatgpt-Account-Id"] != "workspace-1" {
+				t.Error("unexpected Codex quota request")
+				w.WriteHeader(400)
+				return
+			}
+			f.quota.Add(1)
+			fmt.Fprint(w, `{"status_code":200,"body":"{\"rate_limit\":{\"primary_window\":{\"used_percent\":18,\"limit_window_seconds\":18000}}}"}`)
+			return
+		}
 		if r.URL.Path != "/v8/management/plugins/fixture/quota" {
 			proxy.ServeHTTP(w, r)
 			return
 		}
 		var payload map[string]string
 		if r.Method != "POST" || r.Header.Get("Authorization") != "Bearer fixture-management" ||
-			json.NewDecoder(r.Body).Decode(&payload) != nil || payload["auth_index"] == "" {
+			json.NewDecoder(r.Body).Decode(&payload) != nil || payload["auth_index"] == "" || payload["auth_index"] == "off" {
 			t.Error("quota provider did not receive an authenticated account lookup")
 			w.WriteHeader(400)
 			return

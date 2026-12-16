@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"log"
+	"slices"
 	"sync"
 	"time"
 )
 
 const reportSettingsRoute = managementBase + "/reports/settings"
+const reportSendRoute = managementBase + "/reports/send"
 
 type reportSender interface {
 	sendReport(context.Context, scheduledRecipient, []reportPage) error
@@ -20,6 +22,7 @@ type scheduledReports struct {
 	cfg       reportSettings
 	scheduler *reportScheduler
 	batches   *reportBatches
+	sender    reportSender
 	stopped   bool
 }
 
@@ -31,32 +34,84 @@ func newScheduledReports(ctx context.Context, path string, source telemetry, des
 	}
 	batches := &reportBatches{ctx: ctx, source: source}
 	scheduler := newReportScheduler(ctx, func(ctx context.Context, r scheduledRecipient, slot time.Time) {
-		zone, err := time.LoadLocation(r.Timezone)
-		if err != nil {
-			return // Already validated before scheduling.
-		}
 		snapshot, ok := batches.read(ctx, slot)
-		if !ok || ctx.Err() != nil {
-			return
-		}
-		pages, err := renderReport(ctx, snapshot, zone)
-		if err != nil {
-			if ctx.Err() == nil {
-				log.Print("account-watcher: не удалось сформировать плановую сводку")
-			}
-			return
-		}
-		if ctx.Err() != nil {
-			return
-		}
-		sendCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
-		defer cancel()
-		if err := destination.sendReport(sendCtx, r, pages); err != nil {
-			log.Printf("account-watcher: %s: %v", r.Type, err)
+		if ok {
+			_ = deliverReport(ctx, destination, r, snapshot)
 		}
 	})
 	scheduler.replace(cfg)
-	return &scheduledReports{path: path, cfg: cfg, scheduler: scheduler, batches: batches}
+	return &scheduledReports{path: path, cfg: cfg, scheduler: scheduler, batches: batches, sender: destination}
+}
+
+func deliverReport(ctx context.Context, destination reportSender, r scheduledRecipient, snapshot reportSnapshot) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	zone, err := time.LoadLocation(r.Timezone)
+	if err != nil {
+		return err
+	}
+	pages, err := renderReport(ctx, snapshot, zone)
+	if err != nil {
+		if ctx.Err() == nil {
+			log.Print("account-watcher: не удалось сформировать сводку")
+		}
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	sendCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	err = destination.sendReport(sendCtx, r, pages)
+	if err != nil {
+		log.Printf("account-watcher: %s: %v", r.Type, err)
+	}
+	return err
+}
+
+func (r *scheduledReports) sendNow(req managementRequest) managementResponse {
+	if req.Method != "POST" {
+		return apiError(405, "method not allowed")
+	}
+	var input struct {
+		RecipientID string `json:"recipientId"`
+	}
+	if decodeJSON(req.Body, &input) != nil || input.RecipientID == "" {
+		return apiError(400, "Укажите идентификатор сохранённого чата.")
+	}
+	r.mu.Lock()
+	if r.stopped {
+		r.mu.Unlock()
+		return apiError(503, "Account Watcher reports are stopping")
+	}
+	index := slices.IndexFunc(r.cfg.Recipients, func(chat scheduledRecipient) bool { return chat.ID == input.RecipientID })
+	if index < 0 {
+		r.mu.Unlock()
+		return apiError(404, "Чат не найден. Обновите список сводок.")
+	}
+	chat := r.cfg.Recipients[index]
+	if chat.Disabled {
+		r.mu.Unlock()
+		return apiError(409, "Чат выключен. Включите его и сохраните настройки.")
+	}
+	r.scheduler.mu.Lock()
+	ctx, ok := r.scheduler.beginLocked(chat, true)
+	r.scheduler.mu.Unlock()
+	r.mu.Unlock()
+	if !ok {
+		return apiError(409, "Сводка для этого чата уже отправляется.")
+	}
+	defer r.scheduler.finish(chat.ID)
+	// Ручной снимок не заменяет общие данные получателей одного планового запуска.
+	snapshot := collectReport(ctx, r.batches.source)
+	if err := deliverReport(ctx, r.sender, chat, snapshot); err != nil {
+		if ctx.Err() != nil {
+			return apiError(409, "Отправка прервана. Проверьте чат.")
+		}
+		return apiError(502, "Не удалось подтвердить отправку всей сводки. Проверьте чат перед повтором.")
+	}
+	return apiJSON(200, map[string]bool{"sent": true, "accountsFailed": snapshot.AccountsFailed})
 }
 
 func (r *scheduledReports) manage(req managementRequest) managementResponse {

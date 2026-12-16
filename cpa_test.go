@@ -186,7 +186,7 @@ func TestCPAReportProjection(t *testing.T) {
 		t.Fatalf("unexpected report quota projection: %#v", quotas)
 	}
 	snapshot := collectReport(context.Background(), c)
-	wantStates := []reportState{reportUnknown, reportAvailable, reportDisabled, reportUnavailable, reportUnavailable}
+	wantStates := []reportState{reportUnknown, reportAvailable, reportUnavailable, reportUnavailable}
 	if len(snapshot.Accounts) != len(wantStates) {
 		t.Fatalf("accounts = %#v", snapshot.Accounts)
 	}
@@ -199,7 +199,7 @@ func TestCPAReportProjection(t *testing.T) {
 		snapshot.Accounts[1].Provider != "codex" || snapshot.Accounts[1].Plan != "Plus" ||
 		snapshot.Accounts[1].ActiveUntil.Format(time.RFC3339) != "2027-01-03T22:00:00Z" ||
 		!snapshot.Accounts[2].ActiveUntil.IsZero() || !snapshot.Accounts[3].ActiveUntil.IsZero() ||
-		snapshot.Accounts[4].Name != "status-only.json" ||
+		snapshot.Accounts[3].Name != "status-only.json" ||
 		strings.Contains(fmt.Sprintf("%+v", snapshot), "private-") {
 		t.Fatalf("unexpected display fields: %+v", snapshot)
 	}

@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches:
-    - main
+    - master
     tags:
     - 'v*'
   workflow_dispatch:
@@ -13,8 +13,16 @@ permissions:
   contents: read
 
 jobs:
-  linux-amd64:
-    runs-on: ubuntu-24.04
+  linux:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: amd64
+          runner: ubuntu-24.04
+        - arch: arm64
+          runner: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
@@ -23,20 +31,49 @@ jobs:
 
     - name: Build, test, and package
       shell: bash
+      env:
+        TARGET_ARCH: ${{ matrix.arch }}
       run: |
         set -euo pipefail
         args=()
         if [[ "$GITHUB_REF_TYPE" == tag ]]; then
           args+=(--build-arg "RELEASE_VERSION=${GITHUB_REF_NAME#v}")
         fi
-        docker build --platform linux/amd64 --target release \
+        docker build --platform "linux/$TARGET_ARCH" --target release \
           --output type=local,dest=dist/release "${args[@]}" .
         cd dist/release
         sha256sum --check checksums.txt
 
     - uses: actions/upload-artifact@v7
       with:
-        name: account-watcher-linux-amd64
+        name: account-watcher-linux-${{ matrix.arch }}
+        path: dist/release/*.zip
+        if-no-files-found: error
+        retention-days: 7
+        compression-level: 0
+
+  release-assets:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: account-watcher-linux-*
+        merge-multiple: true
+        path: dist/release
+
+    - name: Generate the release checksum file
+      working-directory: dist/release
+      shell: bash
+      run: |
+        set -euo pipefail
+        sha256sum account-watcher_*_linux_amd64.zip account-watcher_*_linux_arm64.zip > checksums.txt
+        sha256sum --check checksums.txt
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: account-watcher-release
         path: dist/release/*
         if-no-files-found: error
         retention-days: 7

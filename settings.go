@@ -177,7 +177,11 @@ func (s settings) prepare(previous settings) (settings, error) {
 }
 
 func saveSettings(path string, s settings) error {
-	raw, err := json.Marshal(s)
+	return savePrivateJSON(path, s)
+}
+
+func savePrivateJSON(path string, value any) error {
+	raw, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}

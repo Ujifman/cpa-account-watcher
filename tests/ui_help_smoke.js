@@ -4,37 +4,73 @@
  const assert = (ok, message) => { if (!ok) throw new Error(message); };
  const $ = id => document.getElementById(id);
  const visible = element => element.getClientRects().length > 0;
- const helpTip = button => $(button.getAttribute('aria-describedby'));
- function helpFor(control) {
-  const id = control.getAttribute('aria-describedby');
-  assert(id, 'Нет связи со справкой: ' + control.outerHTML);
-  const tip = $(id);
-  assert(tip?.textContent.trim(), 'Нет текста справки: ' + id);
-  const button = tip.parentElement.querySelector('.help-button');
-  assert(button.type === 'button' && visible(button), 'Значок недоступен: ' + id);
-  return button;
+ // Проверяем задержку без трёхсекундной паузы на каждом элементе.
+ function delayedHelp(start, cancel) {
+  const {setTimeout, clearTimeout} = window;
+  const pending = new Map();
+  let started = 0;
+  window.setTimeout = (fn, delay) => {
+   assert(delay === 3000, 'Задержка подсказки должна составлять 3 секунды');
+   started++;
+   pending.set(fn, delay);
+   return fn;
+  };
+  window.clearTimeout = id => pending.delete(id);
+  try {
+   start();
+   assert(!$('tip') || $('tip').hidden, 'Подсказка открылась сразу');
+   assert(pending.size === 1 && started === 1, 'Ожидался один таймер подсказки без перезапуска');
+   if (cancel) {
+    cancel();
+    assert(!pending.size, 'Ожидание подсказки не отменено');
+    return;
+   }
+   for (const show of pending.keys()) show();
+  } finally {
+   window.setTimeout = setTimeout;
+   window.clearTimeout = clearTimeout;
+  }
+  const tip = $('tip');
+  assert(tip && !tip.hidden && tip.textContent, 'Нет подсказки после задержки');
+  return tip;
+ }
+ function hover(control, cancel) {
+  control.scrollIntoView({block:'nearest'});
+  return delayedHelp(() => {
+   control.dispatchEvent(new PointerEvent('pointerover', {bubbles:true, pointerType:'mouse'}));
+   window.dispatchEvent(new Event('resize'));
+   const child = control.querySelector('svg path') || control;
+   child.dispatchEvent(new PointerEvent('pointermove', {bubbles:true, pointerType:'mouse'}));
+  }, cancel);
  }
  function checkVisibleControls() {
-  const controls = 'input, select, textarea, button:not(.help-button)';
-  for (const control of document.querySelectorAll(controls)) {
-   if (visible(control)) helpFor(control);
-  }
-  for (const field of document.querySelectorAll('.help-field[hidden]')) {
-   assert(!visible(field.querySelector('.help-button')), 'Справка скрытого поля видна');
+  assert(!document.querySelector('.help-button'), 'Остались отдельные кнопки справки');
+  for (const control of document.querySelectorAll('input, select, textarea, button')) {
+   if (visible(control)) assert(control.getAttribute('aria-description'), 'Нет описания: ' + control.outerHTML);
   }
   const ids = [...document.querySelectorAll('[id]')].map(element => element.id);
   assert(new Set(ids).size === ids.length, 'Повторяющийся ID');
  }
  const requests = [];
  const alerts = {errorThreshold:5,errorWindowSeconds:600,quotaRemainingThresholds:[30,20,10],webhooks:[]};
- const reports = {enabled:true,recipients:[]};
+ let reports = {enabled:true,recipients:[]};
  let firstReportRead = true;
+ let keySource = 'missing';
  window.fetch = async (path, req) => {
   requests.push({path, method:req.method, body:req.body && JSON.parse(req.body)});
+  if (path.endsWith('/connection')) {
+   if (req.method === 'PUT') keySource = JSON.parse(req.body).clear ? 'missing' : 'settings';
+   return new Response(JSON.stringify({source:keySource,url:'http://127.0.0.1:8431'}));
+  }
+  if (path.endsWith('/reports/send')) return new Response('{"sent":true,"accountsFailed":false}');
   if (path.endsWith('/reports/settings')) {
    if (req.method === 'GET' && firstReportRead) {
     firstReportRead = false;
     return new Response('{"error":"fixture"}', {status:503});
+   }
+   if (req.method === 'PUT') {
+    reports = JSON.parse(req.body);
+    reports.recipients.forEach((item,i) => { item.id ||= 'chat-' + i; });
    }
    return new Response(JSON.stringify(reports));
   }
@@ -46,76 +82,140 @@
  }
  const tick = () => new Promise(resolve => setTimeout(resolve,0));
 
+ await loginReady;
  checkVisibleControls();
- const loginHelp = helpFor($('key'));
- loginHelp.focus();
- assert(!helpTip(loginHelp).hidden, 'Фокус не открыл справку');
+ assert(!$('remember').checked, 'Запоминание включено без согласия');
+ if (!$('remember-option').hidden) {
+  const option = $('remember');
+  hover(option);
+  assert(!option.checked, 'Подсказка включила запоминание');
+  escape();
+ }
+ const loginHelp = $('key');
+ hover(loginHelp, () => loginHelp.closest('[data-help]').dispatchEvent(new PointerEvent('pointerleave')));
+ hover(loginHelp, escape);
+ delayedHelp(() => loginHelp.focus());
  escape();
- assert(helpTip(loginHelp).hidden && document.activeElement === loginHelp, 'Escape изменил фокус или не закрыл справку');
+ assert($('tip').hidden && document.activeElement === loginHelp, 'Escape изменил фокус или не закрыл справку');
  $('key').value = 'demo-management-key';
  await $('connection').onsubmit({preventDefault(){}});
  await tick();
+ if (!$('remember-option').hidden) assert(!await credential('get'), 'Вход сохранился без согласия');
+ assert(visible($('connection-notice')) && requests.every(r => r.method === 'GET'), 'Ключ сохранился без согласия');
+ const settingsIcon = $('open-connection').querySelector('svg');
+ const settingsTip = delayedHelp(() => {
+  settingsIcon.dispatchEvent(new PointerEvent('pointerover', {bubbles:true, pointerType:'mouse'}));
+  display(alerts);
+ });
+ assert(settingsTip.textContent === $('open-connection').dataset.help, 'Обновление алертов сбросило подсказку настроек');
+ escape();
+ delayedHelp(() => settingsIcon.dispatchEvent(new PointerEvent('pointermove', {bubbles:true, pointerType:'mouse'})));
+ escape();
+ await $('open-connection').onclick();
+ checkVisibleControls();
+ assert($('management-url').value.endsWith(':8431'), 'Адрес из настроек не загружен');
+ $('management-url').value = 'http://127.0.0.1:9001';
+ await $('use-login').onclick();
+ assert(requests.at(-1).body.url.endsWith(':9001'), 'Адрес не передан с ключом');
+ assert(requests.at(-1).body?.key === 'demo-management-key' && $('connection-notice').hidden, 'Ключ входа не применился');
+ assert(!$('background-key').value && visible($('clear-key')), 'Сохранённый ключ должен оставаться скрытым');
+ $('close-connection').click();
+ await tick();
+ $('reports-tab').click();
  assert(visible($('reports-reload')), 'Нет кнопки повторной загрузки');
  checkVisibleControls();
- const reloadHelp = helpFor($('reports-reload'));
- reloadHelp.scrollIntoView({block:'center'});
- reloadHelp.click();
- assert(!helpTip(reloadHelp).hidden && firstReportRead === false && requests.length === 2, 'Справка выполнила повторную загрузку');
+ const beforeReload = requests.length;
+ hover($('reports-reload'));
+ assert(firstReportRead === false && requests.length === beforeReload, 'Справка выполнила повторную загрузку');
  escape();
  await $('reports-reload').onclick();
 
+ $('alerts-tab').click();
  $('add').click();
- $('reports-add').click();
- const hook = $('recipients').firstElementChild;
- const report = $('report-recipients').firstElementChild;
- const setType = (row, attr, type) => {
-  const select = row.querySelector('[' + attr + '=type]');
-  select.value = type;
-  select.dispatchEvent(new Event('change', {bubbles:true}));
+ const value = (attr, name, value) => {
+  const input = $('editor-fields').querySelector('[' + attr + '=' + name + ']');
+  input.value = value;
+  input.dispatchEvent(new Event('change', {bubbles:true}));
  };
- for (const hookType of ['json','telegram','rocketchat']) {
-  setType(hook, 'data-field', hookType);
-  for (const reportType of ['telegram','rocketchat']) {
-   setType(report, 'data-report', reportType);
-   checkVisibleControls();
-  }
+ for (const type of ['json','telegram','rocketchat']) {
+  value('data-field','type',type);
+  checkVisibleControls();
  }
+ value('data-field','name','Дежурный');
+ value('data-field','url','https://example.invalid/chat');
+ $('editor-form').requestSubmit();
+ await tick();
+ const hook = $('recipients').firstElementChild;
+ $('reports-tab').click();
+ $('reports-add').click();
+ for (const type of ['telegram','rocketchat']) {
+  value('data-report','type',type);
+  checkVisibleControls();
+ }
+ value('data-report','name','Сводка');
+ value('data-report','cron','0 9 * * 1-5');
+ $('editor-form').requestSubmit();
+ await tick();
+ $('alerts-tab').click();
  const count = requests.length;
  const test = hook.querySelector('.test');
  assert(test.disabled, 'Несохранённый вебхук доступен для теста');
- const testHelp = helpFor(test);
- testHelp.scrollIntoView({block:'center'});
- testHelp.parentElement.dispatchEvent(new PointerEvent('pointerenter', {pointerType:'mouse'}));
- const tooltip = helpTip(testHelp);
- assert(!tooltip.hidden && tooltip.textContent.includes('сохраните'), 'У отключённой кнопки нет справки');
+ test.scrollIntoView({block:'center'});
+ const tooltip = hover(test);
+ assert(tooltip.textContent.includes('сохраните'), 'У отключённой кнопки нет справки');
  const box = tooltip.getBoundingClientRect();
- const target = testHelp.getBoundingClientRect();
  assert(box.left >= 0 && box.right <= document.documentElement.clientWidth, 'Справка выходит за ширину экрана');
- assert(Math.abs(box.top - target.bottom) < 1 || Math.abs(box.bottom - target.top) < 1, 'Нельзя перевести указатель на текст без зазора');
- tooltip.dispatchEvent(new PointerEvent('pointerover', {pointerType:'mouse',bubbles:true}));
- assert(!tooltip.hidden, 'Справка закрылась при наведении на текст');
- testHelp.parentElement.dispatchEvent(new PointerEvent('pointerleave', {pointerType:'mouse'}));
+ window.dispatchEvent(new Event('resize'));
+ assert(!tooltip.hidden, 'Изменение размера панели закрыло подсказку');
+ test.dispatchEvent(new PointerEvent('pointerleave'));
  assert(tooltip.hidden, 'Справка не закрылась после ухода указателя');
+ $('reports-tab').click();
  const checkbox = $('reports-enabled');
  const enabled = checkbox.checked;
- const checkboxHelp = helpFor(checkbox);
- checkboxHelp.scrollIntoView({block:'center'});
- checkboxHelp.click();
- assert(!helpTip(checkboxHelp).hidden && checkbox.checked === enabled, 'Касание изменило выключатель');
- checkboxHelp.click();
- assert(helpTip(checkboxHelp).hidden, 'Повторное нажатие не закрыло справку');
- checkboxHelp.click();
- $('report-section').click();
- assert(helpTip(checkboxHelp).hidden, 'Нажатие вне подсказки не закрыло её');
-
- const save = $('reports-form').querySelector('.actions > .help-action:last-child > button');
- const saveHelp = helpFor(save);
- saveHelp.scrollIntoView({block:'center'});
- saveHelp.focus();
- assert(!helpTip(saveHelp).hidden, 'Подсказка к сохранению недоступна с клавиатуры');
+ hover(checkbox);
+ assert(checkbox.checked === enabled, 'Наведение изменило выключатель');
+ escape();
+ assert(tooltip.hidden, 'Escape не закрыл подсказку');
+ delayedHelp(() => $('reports-save').focus());
+ assert(!tooltip.hidden, 'Подсказка к сохранению недоступна с клавиатуры');
  escape();
  assert(requests.length === count, 'Открытие справки отправило запрос или форму');
  assert($('report-recipients').children.length === 1 && $('recipients').children.length === 1, 'Справка удалила получателя');
+ const chat = selector => $('report-recipients').querySelector(selector);
+ assert(chat('.test').disabled && chat('.chat-enabled').checked, 'Неверное состояние нового чата');
+ await $('reports-form').onsubmit({preventDefault(){}});
+ const savedReports = requests.at(-1).body;
+ assert(savedReports.recipients[0].timezone === 'UTC' && !('webhooks' in savedReports), 'Неверный черновик сводок');
+ checkVisibleControls();
+ const beforeSend = requests.length;
+ assert(hover(chat('.test')).textContent.includes('Отправить сейчас'), 'Нет подсказки для ручной отправки');
+ escape();
+ const pendingSend = chat('.test').onclick();
+ assert(chat('.test').disabled, 'Кнопка доступна во время отправки');
+ chat('.test').click();
+ await pendingSend;
+ assert(requests.length === beforeSend+1 && requests.at(-1).path.endsWith('/reports/send') &&
+  requests.at(-1).method === 'POST' && JSON.stringify(requests.at(-1).body) === '{"recipientId":"chat-0"}',
+  'Повторная отправка или неверный получатель');
+ assert(chat('output').textContent.includes('отправлена'), 'Нет результата отправки');
+ chat('.chat-enabled').click();
+ assert(chat('.test').disabled && chat('.next-report').textContent.includes('выключен'), 'Пауза не отражена в строке');
+ await $('reports-form').onsubmit({preventDefault(){}});
+ assert(reports.recipients[0].disabled && !chat('.chat-enabled').checked, 'Пауза не сохранилась');
+ chat('.chat-enabled').click();
+ assert(chat('.test').disabled, 'Чат доступен до сохранения включения');
+ checkbox.click();
+ await $('reports-form').onsubmit({preventDefault(){}});
+ assert(!chat('.test').disabled && !reports.enabled && !reports.recipients[0].disabled,
+  'Общее расписание блокирует ручной запуск или чат не возобновлён');
+ $('alerts-tab').click();
+ hook.querySelector('.edit').click();
+ value('data-field','name','Отменённая правка');
+ $('cancel').click();
+ await tick();
+ await $('settings').onsubmit({preventDefault(){}});
+ const savedAlerts = requests.at(-1).body;
+ assert(savedAlerts.webhooks[0].name === 'Дежурный' && !('recipients' in savedAlerts), 'Черновик алертов изменился');
  document.body.dataset.uiHelpTest = 'passed';
 })().catch(error => {
  document.body.dataset.uiHelpTest = 'failed';

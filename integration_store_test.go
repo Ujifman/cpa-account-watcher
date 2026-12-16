@@ -22,12 +22,13 @@ const storePath = "/v8/management/plugins/store"
 
 func releaseStoreFixture(t *testing.T, dir string) *httptest.Server {
 	t.Helper()
-	packages, err := filepath.Glob(filepath.Join(dir, "account-watcher_*_linux_amd64.zip"))
+	suffix := "_" + runtime.GOOS + "_" + runtime.GOARCH + ".zip"
+	packages, err := filepath.Glob(filepath.Join(dir, "account-watcher_*"+suffix))
 	if err != nil || len(packages) != 1 {
 		t.Fatalf("want exactly one release ZIP, got %v (%v)", packages, err)
 	}
 	name := filepath.Base(packages[0])
-	version := strings.TrimSuffix(strings.TrimPrefix(name, "account-watcher_"), "_linux_amd64.zip")
+	version := strings.TrimSuffix(strings.TrimPrefix(name, "account-watcher_"), suffix)
 	archive, err := os.ReadFile(packages[0])
 	if err != nil {
 		t.Fatal(err)

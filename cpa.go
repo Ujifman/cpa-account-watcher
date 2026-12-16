@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/mail"
 	"net/netip"
@@ -14,6 +15,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -23,6 +25,7 @@ type observedAccount struct {
 	ID, Index, Name, Provider string
 	Paused                    *bool
 	QuotaPlugin               string
+	CodexAccountID            string
 	State                     reportState
 	DisplayName, Email, Plan  string
 	ActiveUntil               time.Time
@@ -42,8 +45,13 @@ type observedFailure struct {
 }
 
 type cpaClient struct {
-	baseURL, key string
-	client       *http.Client
+	baseURL     string
+	listenerURL string // Set by the installer from CPA's server configuration, never by the UI.
+	client      *http.Client
+	envKey      string
+
+	mu    sync.RWMutex
+	saved connectionSettings
 }
 
 var localCPAHTTP = &http.Client{
@@ -53,28 +61,65 @@ var localCPAHTTP = &http.Client{
 }
 
 func newCPA(baseURL, key string) *cpaClient {
-	return &cpaClient{strings.TrimRight(strings.TrimSpace(baseURL), "/"), strings.TrimSpace(key), localCPAHTTP}
+	return &cpaClient{
+		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		client:  localCPAHTTP,
+		envKey:  strings.TrimSpace(key),
+	}
 }
 
-func (c *cpaClient) getJSON(ctx context.Context, method, path string, body io.Reader, out any) (int, error) {
-	base, err := url.Parse(c.baseURL)
+func localInterfaceIP(ip netip.Addr) bool {
+	if !ip.IsValid() || ip.Zone() != "" || ip.IsUnspecified() || ip.IsMulticast() {
+		return false
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return false
+	}
+	for _, addr := range addrs {
+		if network, ok := addr.(*net.IPNet); ok {
+			if local, ok := netip.AddrFromSlice(network.IP); ok && local.Unmap() == ip {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (c *cpaClient) validateCPAURL(address string) error {
+	base, err := url.Parse(address)
 	if err != nil || base.User != nil || base.Path != "" || base.RawQuery != "" || base.ForceQuery ||
-		base.Fragment != "" || (base.Scheme != "http" && base.Scheme != "https") {
-		return 0, errors.New("invalid CPA Management API URL")
+		strings.Contains(address, "#") || strings.HasSuffix(base.Host, ":") || (base.Scheme != "http" && base.Scheme != "https") {
+		return errors.New("Укажите адрес HTTP или HTTPS без пути, параметров и данных пользователя.")
 	}
 	host := base.Hostname()
 	addr, _ := netip.ParseAddr(host)
-	if !strings.EqualFold(host, "localhost") && !addr.Unmap().IsLoopback() {
-		return 0, errors.New("CPA Management API URL must use loopback")
+	if !strings.EqualFold(host, "localhost") && !addr.Unmap().IsLoopback() &&
+		(address != c.listenerURL || !localInterfaceIP(addr.Unmap())) {
+		return errors.New("Укажите localhost, loopback или точный адрес этого сервера из конфигурации CPA. После смены адреса CPA повторите установку через install.sh.")
 	}
-	if c.key == "" {
+	if base.Port() != "" {
+		port, err := strconv.ParseUint(base.Port(), 10, 16)
+		if err != nil || port == 0 {
+			return errors.New("Укажите порт от 1 до 65535.")
+		}
+	}
+	return nil
+}
+
+func (c *cpaClient) getJSON(ctx context.Context, method, path string, body io.Reader, out any) (int, error) {
+	conn, _ := c.connection()
+	if err := c.validateCPAURL(conn.URL); err != nil {
+		return 0, err
+	}
+	if conn.Key == "" {
 		return 0, errors.New("CPA Management API key is required")
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, conn.URL+path, body)
 	if err != nil {
 		return 0, errors.New("cannot create CPA Management API request")
 	}
-	req.Header.Set("Authorization", "Bearer "+c.key)
+	req.Header.Set("Authorization", "Bearer "+conn.Key)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -114,6 +159,7 @@ type cpaCredential struct {
 }
 
 type cpaCodexClaims struct {
+	AccountID   json.RawMessage `json:"chatgpt_account_id"`
 	Plan        json.RawMessage `json:"plan_type"`
 	ActiveUntil json.RawMessage `json:"chatgpt_subscription_active_until"`
 }
@@ -153,6 +199,7 @@ func (c cpaCredential) reportState() reportState {
 	_ = json.Unmarshal(c.Status, &status)
 	_ = json.Unmarshal(c.Disabled, &disabled)
 	_ = json.Unmarshal(c.Unavailable, &unavailable)
+	status = strings.ToLower(strings.TrimSpace(status))
 	switch {
 	case disabled || status == "disabled":
 		return reportDisabled
@@ -215,6 +262,7 @@ func (c *cpaClient) accounts(ctx context.Context) ([]observedAccount, error) {
 			a.Email = email
 		}
 		if strings.EqualFold(a.Provider, "codex") {
+			a.CodexAccountID = strings.TrimSpace(cpaDisplayString(file.CodexClaims.AccountID))
 			a.Plan = safeReportLabel(cpaDisplayString(file.CodexClaims.Plan), 48)
 			until := cpaDisplayString(file.CodexClaims.ActiveUntil)
 			a.ActiveUntil, _ = time.Parse(time.RFC3339Nano, until)
@@ -276,12 +324,43 @@ func (c *cpaClient) quotas(ctx context.Context, a observedAccount) ([]observedQu
 }
 
 func (c *cpaClient) reportQuotas(ctx context.Context, a observedAccount) (reportQuotaData, error) {
-	return c.readQuotas(ctx, a, true)
+	if a.Index == "" || a.State == reportDisabled {
+		return reportQuotaData{}, nil
+	}
+	if a.QuotaPlugin == "" {
+		switch strings.ToLower(a.Provider) {
+		case "codex":
+			return c.codexReportQuotas(ctx, a)
+		case "claude":
+			return c.claudeReportQuotas(ctx, a)
+		}
+	}
+	data, err := c.readQuotas(ctx, a, true)
+	if !strings.EqualFold(a.Provider, "codex") || ctx.Err() != nil || data.hasCurrentQuota() {
+		return data, err
+	}
+	// A registered provider can return only the plan, without any usage windows.
+	fresh, fallbackErr := c.codexReportQuotas(ctx, a)
+	if fallbackErr != nil || !fresh.hasCurrentQuota() {
+		return data, err
+	}
+	fresh.Plan = data.Plan
+	return fresh, nil
 }
 
 type reportQuotaData struct {
 	Windows []observedQuota
 	Plan    string
+}
+
+func (d reportQuotaData) hasCurrentQuota() bool {
+	now := time.Now()
+	for _, w := range d.Windows {
+		if !w.RemainingUnknown && (w.ResetsAt.IsZero() || w.ResetsAt.After(now)) {
+			return true
+		}
+	}
+	return false
 }
 
 func reportWindowAlias(window string) string {
@@ -299,11 +378,16 @@ func reportWindowAlias(window string) string {
 
 func (c *cpaClient) readQuotas(ctx context.Context, a observedAccount, forReport bool) (reportQuotaData, error) {
 	var result reportQuotaData
-	if a.QuotaPlugin == "" || a.Index == "" {
+	if a.Index == "" || (a.QuotaPlugin == "" && !forReport) {
 		return result, nil
 	}
-	if !cpaPluginID.MatchString(a.QuotaPlugin) {
-		return result, errors.New("invalid CPA quota provider ID")
+	// CPA exposes declarative probes and legacy providers only via v0.
+	path := "/v0/management/quota/fetch"
+	if a.QuotaPlugin != "" {
+		if !cpaPluginID.MatchString(a.QuotaPlugin) {
+			return result, errors.New("invalid CPA quota provider ID")
+		}
+		path = "/v8/management/plugins/" + a.QuotaPlugin + "/quota"
 	}
 	var response struct {
 		ServerTimeOffsetMs int64           `json:"serverTimeOffsetMs"`
@@ -319,7 +403,6 @@ func (c *cpaClient) readQuotas(ctx context.Context, a observedAccount, forReport
 		} `json:"groups"`
 	}
 	request, _ := json.Marshal(map[string]string{"auth_index": a.Index})
-	path := "/v8/management/plugins/" + a.QuotaPlugin + "/quota"
 	if _, err := c.getJSON(ctx, http.MethodPost, path, strings.NewReader(string(request)), &response); err != nil {
 		return result, err
 	}

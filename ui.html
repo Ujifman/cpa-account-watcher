@@ -1,522 +1,1827 @@
 <!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Account Watcher</title>
-<style>
-:root{color-scheme:light dark;font:16px/1.45 system-ui,sans-serif}
-body{max-width:780px;margin:2rem auto;padding:0 1rem}
-h1,h2{line-height:1.2}
-form,fieldset{display:grid;gap:.8rem}
-fieldset{border:1px solid GrayText;border-radius:.5rem;padding:1rem}
-label{display:grid;gap:.25rem}
-input,select,button,textarea{font:inherit;padding:.45rem}
-button{cursor:pointer}
-.actions{display:flex;flex-wrap:wrap;gap:.5rem}
-#recipients,#report-recipients{display:grid;gap:.8rem}
-#report-section{margin-top:2rem;padding-top:1rem;border-top:1px solid GrayText}
-.checkbox{display:flex;align-items:center;gap:.5rem}
-[aria-invalid=true]{outline:2px solid #d34747}
-.cron-error{font-weight:600}
-output{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
-[hidden]{display:none!important}
-small{display:block}
-.help-field{display:grid;gap:.25rem;min-width:0}
-.help-line,.help-action{display:inline-flex;align-items:center;gap:.3rem;min-width:0}
-.help-anchor{display:inline-flex;flex:none}
-button[hidden] + .help-anchor{display:none}
-.help-button{display:grid;place-items:center;inline-size:1.55rem;block-size:1.55rem;padding:0;border:1px solid GrayText;border-radius:50%;background:Canvas;color:CanvasText;font-weight:700;font-size:.85rem;line-height:1}
-.help-button:hover,.help-button:focus-visible{outline:2px solid Highlight;outline-offset:1px}
-.help-text{position:fixed;z-index:10;inline-size:max-content;max-inline-size:min(21rem,calc(100vw - 1rem));box-sizing:border-box;overflow-wrap:anywhere;overflow:auto;padding:.45rem .65rem;border:1px solid GrayText;border-radius:.45rem;background:Canvas;color:CanvasText;box-shadow:0 .2rem .65rem #0003;font-size:.875rem;line-height:1.4}
-</style>
-</head>
-<body>
-<h1>Account Watcher</h1>
-<p>Правила уведомлений для upstream-аккаунтов CLIProxyAPI.</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account Watcher</title>
+    <style id="palette">
+      /* CPA variable names double as the allowlist for the embedded view. */
+      :root {
+        color-scheme: light;
+        --bg-secondary: #f5f7fb;
+        --bg-primary: #fff;
+        --bg-tertiary: var(--bg-secondary);
+        --bg-hover: #fafbfe;
+        --bg-error-light: #fff0ef;
+        --floating-surface: var(--bg-primary);
+        --floating-shadow: 0 20px 70px #11213930;
+        --shadow: 0 3px 8px #1c315305;
+        --text-primary: #19253b;
+        --text-secondary: #627089;
+        --text-tertiary: #72829b;
+        --border-color: #e1e6ef;
+        --border-primary: #d6deea;
+        --primary-color: #285ad8;
+        --primary-solid: var(--primary-color);
+        --primary-solid-hover: #204bc1;
+        --primary-contrast: #fff;
+        --primary-10: #edf2fa;
+        --primary-30: #9dbaff;
+        --count-badge-bg: var(--primary-10);
+        --count-badge-text: var(--primary-color);
+        --muted-bg: var(--bg-tertiary);
+        --success-color: #078356;
+        --success-badge-bg: #e6f7ee;
+        --success-badge-text: #08734f;
+        --warning-color: #b45309;
+        --error-color: #b52230;
+        --danger-color: var(--error-color);
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg-secondary: #141a25;
+        --bg-primary: #1d2636;
+        --bg-tertiary: #222e42;
+        --bg-hover: #263248;
+        --bg-error-light: #512936;
+        --floating-shadow: 0 20px 70px #0006;
+        --text-primary: #e5eafa;
+        --text-secondary: #afbdd4;
+        --text-tertiary: #a4b3ce;
+        --border-color: #364258;
+        --border-primary: var(--border-color);
+        --primary-color: #aecaff;
+        --primary-solid: #3566de;
+        --primary-solid-hover: #2e57b8;
+        --primary-10: #253d63;
+        --primary-30: #7097dc;
+        --muted-bg: #313e54;
+        --success-color: #8ce5b9;
+        --success-badge-bg: #183f38;
+        --success-badge-text: var(--success-color);
+        --warning-color: #eda93a;
+        --error-color: #ff9797;
+      }
+    </style>
+    <script>
+      // Apply the host palette before first paint. Cross-origin frames use the system preference.
+      function followTheme() {
+        const root = document.documentElement;
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        let host;
+        try {
+          if (window.parent !== window) host = window.parent.document.documentElement;
+        } catch {
+          // The browser isolates a management panel served from a different origin.
+        }
+        const defaults = document.getElementById('palette').sheet.cssRules[0].style;
+        const names = Array.from(defaults).filter((name) => name.startsWith('--'));
+        function sync() {
+          const palette = host && window.parent.getComputedStyle(host);
+          const theme = host?.dataset.theme;
+          // CPA removes data-theme for its standard light theme.
+          const embedded = theme || palette?.getPropertyValue('--bg-primary').trim();
+          root.dataset.theme = embedded ? theme || 'light' : system.matches ? 'dark' : 'light';
+          if (!palette) return;
+          for (const name of names) {
+            const value = palette.getPropertyValue(name).trim();
+            if (value) root.style.setProperty(name, value);
+            else root.style.removeProperty(name);
+          }
+        }
+        sync();
+        system.addEventListener('change', sync);
+        if (host) {
+          new MutationObserver(sync).observe(host, {
+            attributes: true,
+            attributeFilter: ['data-theme', 'class', 'style'],
+          });
+        }
+      }
+      followTheme();
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.5 'Segoe UI',
+          Arial,
+          sans-serif;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+      }
+      .shell {
+        width: min(1120px, 100%);
+        margin: auto;
+        padding: 0 36px;
+      }
+      .bar {
+        background: var(--bg-primary);
+        border-bottom: 1px solid var(--border-color);
+      }
+      nav,
+      .brand,
+      .buttons,
+      .section-head,
+      .pagehead,
+      .mode,
+      .identity,
+      .tab,
+      .action {
+        display: flex;
+        align-items: center;
+      }
+      nav {
+        height: 68px;
+        justify-content: space-between;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.4px;
+        gap: 10px;
+      }
+      .mark {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        border-radius: 10px;
+        background: var(--primary-solid);
+        color: var(--primary-contrast);
+      }
+      .mark svg {
+        width: 24px;
+        height: 24px;
+      }
+      .subbrand {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+        border-left: 1px solid var(--border-color);
+        margin-left: 7px;
+        padding-left: 17px;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font-weight: 600;
+        background: transparent;
+      }
+      button:hover {
+        color: var(--primary-color);
+        background: var(--primary-10);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 2px;
+      }
+      .primary,
+      .outline {
+        min-height: 40px;
+        padding: 0 15px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+      }
+      .primary,
+      .primary:hover {
+        color: var(--primary-contrast);
+        background: var(--primary-solid);
+      }
+      .primary:hover {
+        background: var(--primary-solid-hover);
+      }
+      .outline {
+        border-color: var(--border-primary);
+        background: var(--bg-primary);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 29px;
+        letter-spacing: -0.8px;
+        line-height: 1.23;
+      }
+      h2 {
+        font-size: 19px;
+        letter-spacing: -0.4px;
+      }
+      p,
+      small,
+      .subbrand,
+      footer {
+        color: var(--text-secondary);
+      }
+      .pagehead,
+      .section-head,
+      .mode {
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .pagehead {
+        margin: 32px 0 22px;
+      }
+      .pagehead p {
+        margin-top: 5px;
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        border-bottom: 1px solid var(--border-color);
+        padding: 0 0 11px;
+        margin: 0 0 16px;
+      }
+      .tab {
+        padding: 7px 12px;
+        gap: 7px;
+        color: var(--text-secondary);
+      }
+      .tab[aria-pressed='true'] {
+        color: var(--count-badge-text);
+        background: var(--count-badge-bg);
+      }
+      .card,
+      dialog {
+        background: var(--bg-primary);
+        border: 1px solid var(--border-color);
+        border-radius: 15px;
+        box-shadow: var(--shadow);
+      }
+      .card {
+        margin: 12px 0;
+        padding: 16px 21px;
+      }
+      .section-head {
+        min-height: 34px;
+        margin-bottom: 12px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1.15fr;
+        gap: 16px;
+      }
+      label[data-help]:not(.checkbox) {
+        display: grid;
+        align-content: start;
+        gap: 6px;
+        min-width: 0;
+      }
+      label {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      input,
+      textarea,
+      select {
+        font-size: 14px;
+        font-weight: 400;
+        min-width: 0;
+        width: 100%;
+        padding: 8px 11px;
+        min-height: 38px;
+        border: 1px solid var(--border-primary);
+        border-radius: 8px;
+        background: var(--bg-primary);
+      }
+      input::placeholder,
+      textarea::placeholder {
+        color: var(--text-tertiary);
+      }
+      .note {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        margin-top: 14px;
+        color: var(--text-secondary);
+        font-size: 13px;
+      }
+      .note svg {
+        width: 16px;
+        height: 16px;
+        margin-top: 2px;
+      }
+      .row {
+        display: grid;
+        align-items: center;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 120px;
+        gap: 14px;
+        min-height: 54px;
+        padding: 4px 10px;
+        border-top: 1px solid var(--border-color);
+      }
+      .row.data:hover {
+        background: var(--bg-hover);
+      }
+      .row.report {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) 158px;
+      }
+      .report .buttons .checkbox {
+        margin-right: 7px;
+      }
+      .report .action.test:not(:disabled) {
+        color: var(--primary-solid);
+      }
+      .report .next-report.paused {
+        color: var(--text-secondary);
+      }
+      .row.heading {
+        min-height: 33px;
+        border: 0;
+        border-radius: 7px;
+        background: var(--bg-tertiary);
+        font-weight: 600;
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+      .heading span:last-child {
+        text-align: right;
+      }
+      .list .row:first-child {
+        border: 0;
+      }
+      .identity {
+        gap: 10px;
+        overflow-wrap: anywhere;
+      }
+      .symbol {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        flex: none;
+        background: var(--muted-bg);
+        color: var(--text-secondary);
+        border-radius: 8px;
+      }
+      .identity b {
+        font-weight: 600;
+      }
+      .buttons {
+        gap: 3px;
+        justify-content: flex-end;
+      }
+      .action {
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        color: var(--text-secondary);
+      }
+      .action svg {
+        width: 16px;
+      }
+      .danger {
+        color: var(--danger-color);
+      }
+      .count {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        background: var(--muted-bg);
+        border-radius: 6px;
+        padding: 1px 7px;
+        margin-left: 4px;
+      }
+      footer {
+        padding: 2px 2px 22px;
+        font-size: 13px;
+      }
+      .mode {
+        margin-bottom: 0;
+      }
+      .mode p {
+        font-size: 13px;
+        margin-top: 3px;
+      }
+      .switch {
+        appearance: none;
+        min-height: 0;
+        cursor: pointer;
+        margin: 0;
+        width: 38px;
+        height: 22px;
+        border-radius: 12px;
+        border: 0;
+        background: var(--muted-bg);
+        padding: 3px;
+        display: flex;
+        align-items: center;
+        flex: none;
+      }
+      .switch:checked {
+        background: var(--primary-solid);
+        justify-content: flex-end;
+      }
+      .switch::before {
+        content: '';
+        width: 16px;
+        height: 16px;
+        background: var(--primary-contrast);
+        border-radius: 50%;
+        box-shadow: 0 0 0 1px var(--border-primary);
+      }
+      dialog {
+        max-width: min(500px, calc(100% - 24px));
+        width: 100%;
+        max-height: 93vh;
+        background: var(--floating-surface);
+        color: var(--text-primary);
+        padding: 22px;
+        box-shadow: var(--floating-shadow);
+      }
+      dialog::backdrop {
+        background: #10162270;
+      }
+      dialog label[data-help]:not(.checkbox) {
+        margin: 10px 0;
+      }
+      dialog footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 10px 0 0;
+      }
 
-<form id="connection">
- <label data-help="Ключ администрирования панели CLIProxyAPI, не клиентский API-ключ для запросов к моделям. Используется только на этой странице.">Ключ управления CLIProxyAPI
-  <input id="key" type="password" required autocomplete="off">
- </label>
- <div><button data-help="Проверяет ключ управления и загружает настройки алертов и сводок. Сообщения не отправляются.">Подключиться</button></div>
-</form>
-<output id="message" aria-live="polite"></output>
+      .login {
+        max-width: 440px;
+        margin: 56px auto;
+        padding: 24px;
+      }
+      .login label[data-help]:not(.checkbox) {
+        margin: 17px 0 13px;
+      }
+      .login .primary {
+        width: 100%;
+      }
+      #remember-option {
+        margin-top: 16px;
+        gap: 8px;
+        font-weight: 400;
+        cursor: pointer;
+      }
+      #remember {
+        width: 17px;
+        height: 17px;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        cursor: pointer;
+        accent-color: var(--primary-solid);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .mono {
+        font-family: Consolas, monospace;
+      }
+      .stack small {
+        display: block;
+        font-size: 12px;
+      }
+      @media (max-width: 740px) {
+        .shell {
+          padding: 0 14px;
+        }
+        nav {
+          height: 56px;
+        }
+        .subbrand,
+        .row.heading {
+          display: none;
+        }
+        .pagehead {
+          margin: 21px 0 16px;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+        .pagehead p {
+          font-size: 13px;
+        }
+        h1 {
+          font-size: 25px;
+        }
+        h2 {
+          font-size: 17px;
+        }
+        .card {
+          padding: 13px;
+        }
+        .section-head {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .fields {
+          grid-template-columns: 1fr;
+        }
+        .row,
+        .row.report {
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 4px 7px;
+          padding: 9px 2px;
+        }
+        .row .buttons {
+          grid-column: 1/-1;
+          justify-content: flex-start;
+          gap: 14px;
+        }
+        .row > span:not(.identity) {
+          grid-column: 1;
+          font-size: 12px;
+        }
+        .row .identity {
+          grid-column: 1;
+        }
+        .mode {
+          flex-wrap: wrap;
+        }
+        .tabs {
+          gap: 4px;
+        }
+        .tab {
+          padding: 5px;
+        }
+        .note {
+          margin-top: 10px;
+        }
+        .login {
+          margin: 22px auto;
+        }
+      }
 
-<form id="settings" hidden>
- <fieldset>
-  <legend>Ошибки и квоты</legend>
-  <label data-help="Сколько ошибок одного аккаунта в пределах окна нужно для алерта. Например, 5 ошибок.">Порог ошибок <input id="threshold" type="number" min="1" step="1" required></label>
-  <label data-help="За сколько последних секунд считать ошибки отдельно по каждому аккаунту. Например, 600 секунд — 10 минут.">Длительность окна, секунд <input id="window" type="number" min="1" step="1" required></label>
-  <label data-help="Укажите до 10 разных целых процентов от 0 до 100 через запятую. Алерт приходит при снижении остатка через порог. Пустое поле отключает квотные алерты.">Пороги остатка квоты, %
-   <input id="quotas" type="text" inputmode="numeric" placeholder="30, 20, 10">
-   <small>До 10 разных целых чисел от 0 до 100 через запятую. Пустое поле отключает уведомления о квотах.</small>
-  </label>
- </fieldset>
- <h2>Вебхуки</h2>
- <small>Сохраните получателя перед проверкой. Пустые поля секретов существующего получателя сохраняют прежние значения. При смене URL заново укажите заголовки или введите {} для их очистки.</small>
- <div id="recipients"></div>
- <div class="actions">
-  <button type="button" id="add" data-help="Добавляет строку получателя алертов. Она начнёт действовать после сохранения настроек.">Добавить вебхук</button>
-  <button id="save" data-help="Сохраняет пороги и получателей событийных алертов. Не меняет настройки плановых сводок.">Сохранить</button>
- </div>
- <output id="save-result" aria-live="polite"></output>
-</form>
+      #nav {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      #nav button {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        min-height: 34px;
+        padding: 0;
+        color: var(--text-secondary);
+      }
+      #nav button:hover {
+        color: var(--primary-color);
+      }
+      #tip {
+        position: fixed;
+        z-index: 10;
+        width: max-content;
+        max-width: min(320px, calc(100vw - 16px));
+        overflow-wrap: anywhere;
+        background: var(--text-primary);
+        color: var(--bg-primary);
+        padding: 6px 11px;
+        font: 12px/1.45 'Segoe UI', Arial, sans-serif;
+        border-radius: 7px;
+        pointer-events: none;
+      }
+      .checkbox {
+        display: inline-flex;
+        align-items: center;
+        flex: none;
+      }
+      .row .stack {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .row output:not(:empty) {
+        grid-column: 1/-1;
+        padding: 5px 0;
+      }
+      output {
+        display: block;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      output:not(:empty) {
+        margin: 10px 0;
+      }
+      [aria-invalid='true'] {
+        outline: 2px solid var(--error-color);
+      }
+      #message,
+      .cron-error {
+        color: var(--error-color);
+      }
+      .cron-error:empty {
+        display: none;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+      }
+      .list:empty::after {
+        content: 'Получателей пока нет';
+        display: block;
+        text-align: center;
+        padding: 24px;
+        color: var(--text-secondary);
+      }
+      #connection-notice {
+        color: var(--warning-color);
+        margin-top: 16px;
+      }
+      #connection-dialog fieldset > button {
+        margin-top: 10px;
+      }
+      #connection-dialog label[data-help]:not(.checkbox) {
+        margin-top: 20px;
+      }
+      #connection-dialog .outline {
+        white-space: normal;
+      }
+      #connection-dialog footer {
+        flex-wrap: wrap;
+      }
+      #connection-result {
+        color: var(--error-color);
+      }
+      #connection-result.success {
+        color: var(--success-color);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <nav class="shell">
+        <div class="brand">
+          <span class="mark">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M2 12c2.4-4.3 5.9-7 10-7s7.6 2.7 10 7c-2.4 4.3-5.9 7-10 7S4.4 16.3 2 12Z" />
+              <path d="M6.5 12h2.7l1.8-3.1 2.1 6.2 1.7-3.1h2.7" />
+            </svg>
+          </span>
+          Account Watcher
+          <span class="subbrand">CLIProxyAPI</span>
+        </div>
+        <div id="nav" hidden>
+          <button type="button" id="open-connection" aria-label="Настройки" data-help="Настройки">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l1-2h4l1 2 2 1 2.5-.2 2 3.5L20 11v2l1.5 2.7-2 3.5L17 19l-2 1-1 2h-4l-1-2-2-1-2.5.2-2-3.5L4 13v-2L2.5 8.3l2-3.5L7 5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></svg>
+          </button>
+          <button type="button" id="logout" aria-label="Выйти" data-help="Выйти">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H5Q3 3 3 5v14q0 2 2 2h5 M9 12h12 M16 7l5 5-5 5"/></svg>
+          </button>
+        </div>
+      </nav>
+    </div>
+    <main class="shell">
+      <form id="connection" class="card login">
+        <h2>Подключение к CPA</h2>
+        <label
+          data-help="Ключ администрирования панели CLIProxyAPI. Чтобы использовать его для фоновой работы, после входа откройте «Настройки»."
+        >
+          Ключ управления CLIProxyAPI
+          <input id="key" type="password" required autocomplete="off" />
+        </label>
+        <button
+          class="primary"
+          data-help="Проверяет ключ управления и загружает настройки алертов и сводок. Сообщения не отправляются."
+        >
+          Подключиться
+        </button>
+        <label id="remember-option" class="checkbox" hidden
+          data-help="Сохраняет вход в этом браузере до выхода. Используйте только на личном устройстве. Ключ фонового мониторинга настраивается отдельно.">
+          <input type="checkbox" id="remember" autocomplete="off" />
+          Запомнить на этом устройстве
+        </label>
+        <small id="login-hint" class="note" hidden></small>
+        <output id="message" aria-live="polite"></output>
+      </form>
+      <div id="workspace" hidden>
+        <p id="login-warning" hidden role="status"></p>
+        <p id="connection-notice" hidden role="status"></p>
+        <div class="pagehead">
+          <div>
+            <h1>Уведомления об аккаунтах</h1>
+            <p>Правила алертов и доставка сводок по расписанию.</p>
+          </div>
+          <div>
+            <button
+              form="settings"
+              id="save"
+              class="primary"
+              data-help="Сохраняет пороги и получателей алертов. Настройки сводок сохраняются отдельно."
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg>
+              Сохранить алерты
+            </button>
+            <button
+              form="reports-form"
+              id="reports-save"
+              hidden
+              class="primary"
+              data-help="Сохраняет список чатов, расписания и выключатель сводок. Отправка начнётся по расписанию."
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg>
+              Сохранить сводки
+            </button>
+          </div>
+        </div>
+        <div class="tabs">
+          <button
+            class="tab"
+            id="alerts-tab"
+            aria-pressed="true"
+            data-help="Показать пороги и получателей алертов. Черновики обеих вкладок сохраняются при переключении."
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-7 4 14 3-7h5" /></svg>
+            Алерты
+          </button>
+          <button
+            class="tab"
+            id="reports-tab"
+            aria-pressed="false"
+            data-help="Показать настройки плановых сводок, чаты и ближайшие запуски."
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <path d="M7 16v-3m5 3V7m5 9v-6" />
+            </svg>
+            PNG-сводки
+          </button>
+        </div>
+        <form id="settings">
+          <fieldset>
+            <section class="card">
+              <div class="section-head"><h2>Ошибки и квоты</h2></div>
+              <div class="fields">
+                <label
+                  data-help="Сколько ошибок одного аккаунта в пределах окна нужно для алерта. Например, 5 ошибок."
+                >
+                  Порог ошибок
+                  <input id="threshold" type="number" min="1" step="1" required />
+                </label>
+                <label
+                  data-help="За сколько последних секунд считать ошибки отдельно по каждому аккаунту. Например, 600 секунд — 10 минут."
+                >
+                  Окно подсчёта, сек
+                  <input id="window" type="number" min="1" step="1" required />
+                </label>
+                <label
+                  data-help="Укажите до 10 разных целых процентов от 0 до 100 через запятую. Алерт приходит при снижении остатка через порог. Пустое поле отключает квотные алерты."
+                >
+                  Пороги остатка квоты, %
+                  <input id="quotas" type="text" inputmode="numeric" placeholder="30, 20, 10" />
+                </label>
+              </div>
+              <p class="note">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 11v5m0-9v.5" />
+                </svg>
+                Если хотя бы одна модель аккаунта встанет на паузу, плагин отправит отдельный алерт.
+              </p>
+            </section>
+            <section class="card">
+              <div class="section-head">
+                <h2>
+                  Получатели алертов
+                  <span class="count" id="alert-count"></span>
+                </h2>
+                <button
+                  class="outline"
+                  type="button"
+                  id="add"
+                  data-help="Добавляет получателя алертов. Он начнёт получать уведомления после сохранения."
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+                  Добавить получателя
+                </button>
+              </div>
+              <div class="row heading">
+                <span>Получатель</span>
+                <span>Канал</span>
+                <span>Действия</span>
+              </div>
+              <div id="recipients" class="list"></div>
+            </section>
+          </fieldset>
+          <footer>
+            Проверка доставки доступна после сохранения получателя.
+            <output id="save-result" aria-live="polite"></output>
+          </footer>
+        </form>
+        <section id="report-section" hidden>
+          <button
+            type="button"
+            id="reports-reload"
+            class="outline"
+            hidden
+            data-help="Повторно запрашивает настройки сводок без отправки сообщений."
+          >
+            Повторить загрузку
+          </button>
+          <form id="reports-form" hidden>
+            <fieldset>
+              <section class="card mode">
+                <div>
+                  <h2>Отправлять по расписанию</h2>
+                  <p>Перед отправкой обновляем квоты включённых аккаунтов.</p>
+                </div>
+                <label
+                  class="checkbox"
+                  data-help="Включает расписание для активных чатов после сохранения. Отправить сводку вручную можно и без расписания."
+                >
+                  <input
+                    class="switch"
+                    id="reports-enabled"
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Отправлять по расписанию"
+                  />
+                </label>
+              </section>
+              <section class="card">
+                <div class="section-head">
+                  <h2>
+                    Чаты для сводок
+                    <span class="count" id="report-count"></span>
+                  </h2>
+                  <button
+                    id="reports-add"
+                    type="button"
+                    class="outline"
+                    data-help="Добавляет чат для плановых сводок со своим расписанием."
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+                    Добавить чат
+                  </button>
+                </div>
+                <div class="row report heading">
+                  <span>Чат</span>
+                  <span>Расписание</span>
+                  <span>Ближайший запуск</span>
+                  <span>Действия</span>
+                </div>
+                <div id="report-recipients" class="list"></div>
+              </section>
+            </fieldset>
+            <footer>Время ближайшего запуска указано в часовом поясе чата.</footer>
+          </form>
+          <output id="reports-result" aria-live="polite"></output>
+        </section>
+      </div>
+    </main>
+    <template id="recipient">
+      <div class="row data">
+        <span class="identity">
+          <span class="symbol"></span>
+          <span class="stack">
+            <b></b>
+            <small></small>
+          </span>
+        </span>
+        <span class="stack channel"></span>
+        <span class="stack next-report"></span>
+        <div class="buttons">
+          <label class="checkbox" data-help="Включает или приостанавливает отправку в этот чат. Сохраните сводки, чтобы применить изменение.">
+            <input class="switch chat-enabled" type="checkbox" role="switch" />
+          </label>
+          <button
+            class="action edit"
+            type="button"
+            aria-label="Редактировать"
+            data-help="Открывает настройки получателя. Применённые правки нужно сохранить на вкладке."
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l5-1L21 7l-4-4L5 15z" /></svg>
+          </button>
+          <button
+            class="action test"
+            type="button"
+            aria-label="Проверить доставку"
+            data-help="Test Connection. Отправляет тестовое сообщение с видимыми плагину аккаунтами. Сначала сохраните получателя. Проверьте, что сообщение появилось в чате."
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="m3 10 18-7-5 18-5-7-8-4Z M11 14 21 3" />
+            </svg>
+          </button>
+          <button
+            class="action remove danger"
+            type="button"
+            aria-label="Удалить"
+            data-help="Исключает получателя из списка. Изменения вступят в силу после сохранения."
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7" />
+            </svg>
+          </button>
+        </div>
+        <output aria-live="polite" hidden></output>
+      </div>
+    </template>
+    <template id="telegram">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 18-7-5 18-5-7-8-4Z M11 14 21 3" /></svg>
+    </template>
+    <template id="rocketchat">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1.5-6A8 8 0 1 1 21 11Z" />
+        <path d="M8 10h8m-8 4h5" />
+      </svg>
+    </template>
+    <template id="json">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M9 3H7v6l-3 3 3 3v6h2m6-18h2v6l3 3-3 3v6h-2" />
+      </svg>
+    </template>
+    <dialog id="connection-dialog" aria-labelledby="connection-title">
+      <form id="connection-form">
+        <h2 id="connection-title">Подключение к CPA</h2>
+        <p id="connection-source"></p>
+        <p>Для чтения аккаунтов и квот при закрытой панели плагину нужен ключ управления.
+          Адрес и ключ сохраняются в файле connection.json в каталоге данных, выбранном при установке.</p>
+        <fieldset>
+          <label data-help="Укажите адрес сервера из конфигурации CPA или loopback с протоколом и портом, без пути /v0/management. Установщик определяет адрес автоматически.">
+            Адрес Management API
+            <input id="management-url" type="url" required autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:8317" />
+          </label>
+          <button type="button" class="outline" id="use-login"
+            data-help="Проверяет доступ к аккаунтам и сохраняет на сервере ключ, с которым вы вошли в плагин.">
+            Использовать ключ входа
+          </button>
+          <label data-help="Введите другой ключ управления CPA, если хотите использовать его для фоновых запросов.">
+            Другой ключ управления
+            <input id="background-key" type="password" required autocomplete="new-password" />
+          </label>
+          <button class="primary" data-help="Проверяет введённый ключ через Management API и заменяет сохранённый ключ при успешной проверке.">
+            Проверить и сохранить
+          </button>
+          <output id="connection-result" role="status"></output>
+          <footer>
+            <button type="button" class="danger" id="clear-key" hidden
+              data-help="Удаляет сохранённые адрес и ключ. Плагин вернётся к параметрам службы CPA.">
+              Сбросить подключение
+            </button>
+            <button type="button" class="outline" id="close-connection" data-help="Закрывает окно и очищает поле ввода.">Закрыть</button>
+          </footer>
+        </fieldset>
+      </form>
+    </dialog>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <form id="editor-form">
+        <h2 id="editor-title"></h2>
+        <div id="editor-fields"></div>
+        <footer>
+          <button
+            type="button"
+            id="cancel"
+            class="outline"
+            data-help="Закрывает окно и отменяет изменения этого сеанса редактирования."
+          >
+            Отмена
+          </button>
+          <button
+            class="primary"
+            data-help="Переносит данные в черновик. Для отправки настроек на сервер нажмите кнопку сохранения на вкладке."
+          >
+            Применить
+          </button>
+        </footer>
+      </form>
+    </dialog>
+    <template id="report-row">
+      <fieldset>
+        <label data-help="Понятное имя получателя в настройках. Оно не меняет название чата или бота.">
+          Название
+          <input data-report="name" required />
+        </label>
+        <label data-help="Выберите способ доставки. От типа зависят поля, которые нужно заполнить.">
+          Тип
+          <select data-report="type">
+            <option value="telegram">Telegram</option>
+            <option value="rocketchat">Rocket.Chat</option>
+          </select>
+        </label>
+        <label
+          data-help="Пять полей: минута, час, день месяца, месяц, день недели. Например, 0 9 * * 1-5 — по будням в 09:00 по указанному часовому поясу."
+        >
+          Расписание cron
+          <input data-report="cron" placeholder="0 9 * * 1-5" spellcheck="false" required />
+          <small class="cron-error" aria-live="polite"></small>
+        </label>
+        <label data-help="Часовой пояс расписания и времени в отчёте. Например, Europe/Moscow или UTC.">
+          Часовой пояс IANA
+          <input data-report="timezone" value="UTC" placeholder="Europe/Moscow" spellcheck="false" required />
+        </label>
+        <label
+          data-help="ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат."
+        >
+          Chat ID
+          <input data-report="chatId" autocomplete="off" />
+        </label>
+        <label
+          data-help="Токен бота от BotFather. Если редактируете существующего получателя, оставьте поле пустым, чтобы сохранить токен."
+        >
+          Bot Token
+          <input data-report="botToken" type="password" autocomplete="new-password" />
+        </label>
+        <label
+          data-help="Базовый HTTPS-адрес сервера Rocket.Chat, а не адрес входящего вебхука. При смене сервера нужно указать новый токен."
+        >
+          HTTPS-адрес Rocket.Chat
+          <input data-report="serverUrl" type="url" autocomplete="off" />
+        </label>
+        <label
+          data-help="Внутренний ID комнаты Rocket.Chat. Пользователь, чей токен указан ниже, должен иметь право отправлять в неё файлы."
+        >
+          ID комнаты
+          <input data-report="roomId" autocomplete="off" />
+        </label>
+        <label
+          data-help="ID пользователя Rocket.Chat, которому принадлежит указанный токен. Это не имя пользователя."
+        >
+          ID пользователя
+          <input data-report="userId" autocomplete="off" />
+        </label>
+        <label
+          data-help="Токен для REST API Rocket.Chat. Для сохранения токена оставьте поле пустым. При смене сервера или пользователя введите новый токен."
+        >
+          Токен Rocket.Chat
+          <input data-report="authToken" type="password" autocomplete="new-password" />
+        </label>
+        <small>
+          Пустые поля секретов сохраняют текущие значения. При смене сервера Rocket.Chat укажите токен заново.
+        </small>
+      </fieldset>
+    </template>
 
+    <template id="row">
+      <fieldset>
+        <label data-help="Понятное имя получателя в настройках. Оно не меняет название чата или бота.">
+          Название
+          <input data-field="name" required />
+        </label>
+        <label data-help="Выберите способ доставки. От типа зависят поля, которые нужно заполнить.">
+          Тип
+          <select data-field="type">
+            <option value="json">JSON webhook</option>
+            <option value="telegram">Telegram</option>
+            <option value="rocketchat">Rocket.Chat</option>
+          </select>
+        </label>
+        <label
+          data-help="Полный HTTPS-адрес приёмника JSON или входящего вебхука Rocket.Chat. Можно оставить пустым, чтобы сохранить текущий адрес."
+        >
+          HTTPS URL
+          <input data-field="url" type="password" autocomplete="off" />
+        </label>
+        <label
+          data-help="ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат."
+        >
+          Chat ID
+          <input data-field="chatId" autocomplete="off" />
+        </label>
+        <label
+          data-help="Токен бота от BotFather. Если редактируете существующего получателя, оставьте поле пустым, чтобы сохранить токен."
+        >
+          Bot Token
+          <input data-field="botToken" type="password" autocomplete="off" />
+        </label>
+        <label
+          data-help="Объект JSON с заголовками запроса. При смене URL задайте заголовки заново или введите {}, чтобы очистить сохранённые."
+        >
+          Дополнительные заголовки JSON
+          <textarea
+            data-field="headers"
+            placeholder='{"Authorization":"Bearer …"}'
+            autocomplete="off"
+            spellcheck="false"
+          ></textarea>
+        </label>
+        <small>
+          Пустые поля сохраняют прежние секреты. При смене URL вебхука JSON задайте заголовки заново или
+          введите {} для очистки.
+        </small>
+      </fieldset>
+    </template>
 
-<section id="report-section" hidden>
- <h2>Сводки по расписанию</h2>
- <p>Плагин обновит квоты и отправит PNG с состоянием аккаунтов в каждый чат по его расписанию. Настройки вебхуков и порогов алертов не меняются.</p>
- <button type="button" id="reports-reload" hidden data-help="Заново запрашивает настройки сводок. Не отправляет сообщения и не запускает сводку.">Повторить загрузку</button>
- <form id="reports-form" hidden>
-  <fieldset id="reports-fields">
-   <legend>Плановые сводки</legend>
-   <label class="checkbox" data-help="Включает отправку PNG-сводок по расписанию. Не включает и не отключает алерты."><input id="reports-enabled" type="checkbox"> Отправлять сводки</label>
-   <small>Пять полей cron: минута, час, день месяца, месяц, день недели. Например, <code>0 9 * * 1-5</code> — в 09:00 по будням в выбранном часовом поясе.</small>
-   <div id="report-recipients"></div>
-   <div class="actions">
-    <button id="reports-add" type="button" data-help="Добавляет чат для плановых сводок со своим расписанием. Не добавляет получателя событийных алертов.">Добавить чат</button>
-    <button data-help="Проверяет и сохраняет список чатов, расписания и выключатель сводок. Не отправляет отчёт сразу.">Сохранить сводки</button>
-   </div>
-  </fieldset>
- </form>
- <output id="reports-result" aria-live="polite"></output>
-</section>
-<template id="report-row">
- <fieldset>
-  <legend>Чат для сводок</legend>
-  <label data-help="Понятное имя получателя в настройках. Оно не меняет название чата или бота.">Название <input data-report="name" required></label>
-  <label data-help="Выберите способ доставки. От типа зависят поля, которые нужно заполнить.">Тип
-   <select data-report="type">
-    <option value="telegram">Telegram</option>
-    <option value="rocketchat">Rocket.Chat</option>
-   </select>
-  </label>
-  <label data-help="Пять полей: минута, час, день месяца, месяц, день недели. Например, 0 9 * * 1-5 — по будням в 09:00 по указанному часовому поясу.">Расписание cron
-   <input data-report="cron" placeholder="0 9 * * 1-5" spellcheck="false" required>
-   <small class="cron-error" aria-live="polite"></small>
-  </label>
-  <label data-help="Часовой пояс расписания и времени в отчёте. Например, Europe/Moscow или UTC.">Часовой пояс IANA
-   <input data-report="timezone" placeholder="Europe/Moscow" spellcheck="false" required>
-  </label>
-  <output class="next-report"></output>
-  <label data-help="ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат.">Chat ID <input data-report="chatId" autocomplete="off"></label>
-  <label data-help="Токен бота от BotFather. Если редактируете существующего получателя, оставьте поле пустым, чтобы сохранить токен.">Bot Token <input data-report="botToken" type="password" autocomplete="new-password"></label>
-  <label data-help="Базовый HTTPS-адрес сервера Rocket.Chat, а не адрес входящего вебхука. При смене сервера нужно указать новый токен.">HTTPS-адрес Rocket.Chat <input data-report="serverUrl" type="url" autocomplete="off"></label>
-  <label data-help="Внутренний ID комнаты Rocket.Chat. Пользователь, чей токен указан ниже, должен иметь право отправлять в неё файлы.">ID комнаты <input data-report="roomId" autocomplete="off"></label>
-  <label data-help="ID пользователя Rocket.Chat, которому принадлежит указанный токен. Это не имя пользователя.">ID пользователя <input data-report="userId" autocomplete="off"></label>
-  <label data-help="Токен для REST API Rocket.Chat. Для сохранения токена оставьте поле пустым. При смене сервера или пользователя введите новый токен.">Токен Rocket.Chat <input data-report="authToken" type="password" autocomplete="new-password"></label>
-  <small>Пустые поля секретов сохраняют текущие значения. При смене сервера Rocket.Chat укажите токен заново.</small>
-  <div><button class="remove" type="button" data-help="Убирает чат из списка сводок. Настройки изменятся после сохранения.">Удалить чат</button></div>
- </fieldset>
-</template>
+    <script>
+      'use strict';
+      const byId = (id) => document.getElementById(id);
+      const form = byId('settings');
+      const rows = byId('recipients');
+      let key = '';
 
-<template id="row">
-<fieldset>
- <legend>Получатель</legend>
- <label data-help="Понятное имя получателя в настройках. Оно не меняет название чата или бота.">Название <input data-field="name" required></label>
- <label data-help="Выберите способ доставки. От типа зависят поля, которые нужно заполнить.">Тип
-  <select data-field="type">
-   <option value="json">JSON webhook</option>
-   <option value="telegram">Telegram</option>
-   <option value="rocketchat">Rocket.Chat</option>
-  </select>
- </label>
- <label data-help="Полный HTTPS-адрес приёмника JSON или входящего вебхука Rocket.Chat. Можно оставить пустым, чтобы сохранить текущий адрес.">HTTPS URL <input data-field="url" type="password" autocomplete="off"></label>
- <label data-help="ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат.">Chat ID <input data-field="chatId" autocomplete="off"></label>
- <label data-help="Токен бота от BotFather. Если редактируете существующего получателя, оставьте поле пустым, чтобы сохранить токен.">Bot Token <input data-field="botToken" type="password" autocomplete="off"></label>
- <label data-help="Объект JSON с заголовками запроса. При смене URL задайте заголовки заново или введите {}, чтобы очистить сохранённые.">Дополнительные заголовки JSON
-  <textarea data-field="headers" placeholder='{"Authorization":"Bearer …"}' autocomplete="off" spellcheck="false"></textarea>
- </label>
- <div class="actions">
-  <button class="test" type="button" data-help="Отправляет тестовое сообщение с видимыми плагину аккаунтами. Сначала сохраните получателя. Проверьте, что сообщение появилось в чате.">Test Connection</button>
-  <button class="remove" type="button" data-help="Убирает вебхук из списка получателей алертов. Настройки изменятся после сохранения.">Удалить</button>
- </div>
- <output aria-live="polite"></output>
-</fieldset>
-</template>
-<script>
-'use strict';
-const byId = id => document.getElementById(id);
-const form = byId('settings');
-const rows = byId('recipients');
-let key = '';
-let dirty = false;
-let saving = false;
-const prefix = '/v0/management/plugins/account-watcher';
+      const prefix = '/v0/management/plugins/account-watcher';
+      const loginForm = byId('connection');
+      const loginButton = loginForm.querySelector('button.primary');
+      const remember = byId('remember');
+      let remembered = false;
 
-let helpID = 0;
-let activeHelp;
-function closeHelp() {
- if (!activeHelp) return;
- activeHelp.tip.hidden = true;
- activeHelp = undefined;
-}
-function positionHelp() {
- if (!activeHelp) return;
- const {button, tip} = activeHelp;
- const anchor = button.getBoundingClientRect();
- const {clientWidth: width, clientHeight: height} = document.documentElement;
- const margin = 8;
- if (!button.getClientRects().length || anchor.bottom <= 0 || anchor.top >= height) {
-  closeHelp();
-  return;
- }
- tip.style.maxHeight = '';
- tip.style.left = '0px';
- tip.style.top = '0px';
- const size = tip.getBoundingClientRect();
- const below = height - anchor.bottom - margin;
- const above = anchor.top - margin;
- const down = size.height <= below || below >= above;
- tip.style.maxHeight = Math.max(0, down ? below : above) + 'px';
- const left = Math.max(margin, Math.min(anchor.left, width - size.width - margin));
- tip.style.left = left + 'px';
- tip.style.top = (down ? anchor.bottom : anchor.top - tip.getBoundingClientRect().height) + 'px';
-}
-function addHelp(root) {
- for (const control of root.querySelectorAll('[data-help]')) {
-  const id = 'context-help-' + (++helpID);
-  const title = Array.from(control.childNodes)
-   .filter(node => node.nodeType === Node.TEXT_NODE)
-   .map(node => node.textContent.trim()).filter(Boolean).join(' ');
-  const wrap = document.createElement('span');
-  wrap.className = 'help-anchor';
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'help-button';
-  button.setAttribute('aria-label', 'Справка — ' + title);
-  button.setAttribute('aria-describedby', id);
-  button.textContent = '?';
-  const tip = document.createElement('span');
-  tip.id = id;
-  tip.className = 'help-text';
-  tip.setAttribute('role', 'tooltip');
-  tip.hidden = true;
-  tip.textContent = control.dataset.help;
-  wrap.append(button, tip);
-  if (control.tagName === 'LABEL') {
-   const group = document.createElement('div');
-   group.className = 'help-field';
-   const line = document.createElement('span');
-   line.className = 'help-line';
-   const field = control.querySelector('input, select, textarea');
-   field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), id].filter(Boolean).join(' '));
-   control.replaceWith(group);
-   if (field.type !== 'checkbox') {
-    field.id ||= id + '-field';
-    control.htmlFor = field.id;
-    group.append(...control.children);
-    control.textContent = title;
-   }
-   line.append(control, wrap);
-   group.prepend(line);
-  } else {
-   const action = document.createElement('span');
-   action.className = 'help-action';
-   control.replaceWith(action);
-   control.setAttribute('aria-describedby', id);
-   action.append(control, wrap);
-  }
-  const help = {wrap, button, tip, pinned: false, hover: false};
-  function show() {
-   if (activeHelp === help) return;
-   closeHelp();
-   activeHelp = help;
-   help.pinned = false;
-   tip.hidden = false;
-   positionHelp();
-  }
-  wrap.onpointerenter = event => {
-   if (event.pointerType === 'touch') return;
-   help.hover = true;
-   show();
-  };
-  wrap.onpointerleave = event => {
-   if (event.pointerType === 'touch') return;
-   help.hover = false;
-   if (activeHelp === help && !help.pinned && document.activeElement !== button) closeHelp();
-  };
-  button.onfocus = show;
-  button.onblur = () => {
-   if (activeHelp === help && !help.hover) closeHelp();
-  };
-  button.onclick = () => {
-   if (activeHelp === help && help.pinned) {
-    closeHelp();
-    return;
-   }
-   show();
-   help.pinned = true;
-  };
- }
-}
-document.addEventListener('keydown', event => {
- if (event.key === 'Escape' && activeHelp) {
-  event.preventDefault();
-  closeHelp();
- }
-});
-document.addEventListener('click', event => {
- if (activeHelp && !activeHelp.wrap.contains(event.target)) closeHelp();
-});
-window.addEventListener('resize', positionHelp);
-window.addEventListener('scroll', positionHelp);
-addHelp(document);
+      function credential(action, record) {
+        return new Promise((resolve, reject) => {
+          const open = indexedDB.open('cpa-account-watcher', 1);
+          open.onupgradeneeded = () => open.result.createObjectStore('login');
+          open.onerror = open.onblocked = () => reject(new Error('Хранилище браузера недоступно.'));
+          open.onsuccess = () => {
+            const db = open.result;
+            try {
+              const tx = db.transaction('login', action === 'get' ? 'readonly' : 'readwrite');
+              const store = tx.objectStore('login');
+              const req = action === 'put' ? store.put(record, 'management') : store[action]('management');
+              tx.oncomplete = () => resolve(req.result);
+              tx.onabort = () => reject(tx.error);
+            } catch (error) {
+              reject(error);
+            } finally {
+              db.close();
+            }
+          };
+        });
+      }
 
-async function api(path, method, data) {
- const response = await fetch(prefix + path, {
-  method, redirect: 'error', cache: 'no-store',
-  headers: {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
-  body: data === undefined ? undefined : JSON.stringify(data)
- });
- const json = await response.json().catch(() => null);
- if (!response.ok || !json) {
-  throw new Error(json?.error || 'HTTP ' + response.status);
- }
- return json;
-}
-function setDirty() {
- dirty = true;
- for (const button of rows.querySelectorAll('.test')) button.disabled = true;
-}
-function addRow(initial = {}) {
- const row = byId('row').content.firstElementChild.cloneNode(true);
- addHelp(row);
- const field = name => row.querySelector('[data-field="' + name + '"]');
- const test = row.querySelector('.test');
- const result = row.querySelector('output');
- row.dataset.id = initial.id || '';
- field('name').value = initial.name || '';
- field('type').value = initial.type || 'json';
- function fields() {
-  const type = field('type').value;
-  for (const [name, visible] of Object.entries({
-   url: type !== 'telegram', chatId: type === 'telegram',
-   botToken: type === 'telegram', headers: type === 'json'
-  })) {
-   field(name).disabled = !visible;
-   field(name).closest('.help-field').hidden = !visible;
-  }
- }
- fields();
- field('type').onchange = fields;
- test.disabled = !row.dataset.id || dirty;
- test.onclick = async () => {
-  test.disabled = true;
-  result.textContent = 'Проверяем…';
-  try {
-   const {accountRead, delivery} = await api('/test-connection', 'POST', {webhookId: row.dataset.id});
-   const read = accountRead.status === 'ok' ? 'Найдены аккаунты: ' + accountRead.names.join(', ') : accountRead.message;
-   const statuses = {accepted:'Вебхук принял сообщение. Проверьте чат.', partial:'Вебхук принял только часть сообщения.', failed:'Вебхук не принял сообщение.'};
-   result.textContent = read + '\n' + statuses[delivery.status] + (delivery.message ? '\n' + delivery.message : '');
-  } catch (error) {
-   result.textContent = 'Не удалось запустить тест. ' + error.message;
-  } finally { test.disabled = dirty; }
- };
- row.querySelector('.remove').onclick = () => { row.remove(); setDirty(); };
- rows.append(row);
-}
-function display(settings) {
- dirty = false;
- byId('threshold').value = settings.errorThreshold;
- byId('window').value = settings.errorWindowSeconds;
- byId('quotas').value = settings.quotaRemainingThresholds.join(', ');
- rows.replaceChildren();
- for (const webhook of settings.webhooks) addRow(webhook);
-}
-byId('connection').onsubmit = async event => {
- event.preventDefault();
- const previous = key;
- key = byId('key').value.trim();
- try {
-  display(await api('/settings', 'GET'));
-  byId('key').value = '';
-  byId('connection').hidden = true;
-  form.hidden = false;
-  byId('message').textContent = '';
-  void loadReportSettings();
- } catch (error) {
-  key = previous;
-  byId('message').textContent = 'Не удалось прочитать настройки. ' + error.message;
- }
-};
-form.oninput = setDirty;
-byId('add').onclick = () => { setDirty(); addRow(); };
-form.onsubmit = async event => {
- event.preventDefault();
- if (saving) return;
- const result = byId('save-result');
- saving = true;
- byId('save').disabled = true;
- try {
-  const rawQuotas = byId('quotas').value.trim();
-  const tokens = rawQuotas ? rawQuotas.split(',').map(value => value.trim()) : [];
-  if (tokens.some(value => !/^\d+$/.test(value))) throw new Error('Проверьте пороги остатка квоты.');
-  const webhooks = Array.from(rows.children, row => {
-   const config = {};
-   if (row.dataset.id) config.id = row.dataset.id;
-   for (const input of row.querySelectorAll('[data-field]:not(:disabled)')) {
-    if (!input.value.trim()) continue;
-    const field = input.dataset.field;
-    if (field === 'headers') {
-     try { config.headers = JSON.parse(input.value); }
-     catch { throw new Error('Заголовки получателя должны быть объектом JSON.'); }
-    } else config[field] = input.value.trim();
-   }
-   return config;
-  });
-  const settings = {errorThreshold: byId('threshold').valueAsNumber, errorWindowSeconds: byId('window').valueAsNumber, quotaRemainingThresholds: tokens.map(Number), webhooks};
-  const fields = Array.from(form.elements).filter(element => !element.disabled);
-  for (const element of fields) element.disabled = true;
-  let saved;
-  try { saved = await api('/settings', 'PUT', settings); }
-  finally { for (const element of fields) element.disabled = false; }
-  display(saved);
-  result.textContent = 'Настройки сохранены.';
- } catch (error) { result.textContent = 'Настройки не сохранены. ' + error.message; }
- finally { byId('save').disabled = false; saving = false; }
-};
+      async function saveLogin() {
+        const cipher = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cipher, new TextEncoder().encode(key));
+        await credential('put', { cipher, iv, ciphertext });
+        remembered = true;
+      }
 
-const reportForm = byId('reports-form');
-const reportRows = byId('report-recipients');
-const reportResult = byId('reports-result');
-let reportTimer;
-let reportRevision = 0;
+      async function forgetLogin() {
+        remember.checked = false;
+        if (!remembered) return;
+        try {
+          await credential('delete');
+          remembered = false;
+        } catch {
+          throw new Error('Не удалось удалить сохранённый вход. Очистите данные сайта в браузере.');
+        }
+      }
 
-function reportRow(initial = {}) {
- const row = byId('report-row').content.firstElementChild.cloneNode(true);
- addHelp(row);
- const field = name => row.querySelector('[data-report="' + name + '"]');
- const cron = field('cron');
- const next = row.querySelector('.next-report');
- const error = row.querySelector('.cron-error');
- row.dataset.id = initial.id || '';
- for (const [name, fallback] of Object.entries({
-  name:'', type:'telegram', cron:'', timezone:'UTC', chatId:'', serverUrl:'', roomId:'', userId:''
- })) field(name).value = initial[name] || fallback;
- if (initial.id) {
-  for (const name of ['botToken','serverUrl','authToken']) field(name).placeholder = 'Оставьте пустым, чтобы сохранить';
- }
- function fields() {
-  const telegram = field('type').value === 'telegram';
-  for (const [name, visible] of Object.entries({
-   chatId:telegram, botToken:telegram, serverUrl:!telegram,
-   roomId:!telegram, userId:!telegram, authToken:!telegram
-  })) {
-   const input = field(name);
-   input.disabled = !visible;
-   input.closest('.help-field').hidden = !visible;
-  }
- }
- fields();
- function validateCron() {
-  const parts = cron.value.trim().split(/\s+/);
-  const issue = cron.value.trim() && (parts.length !== 5 || parts.some(p => !/^[\w*?,/\-]+$/.test(p)))
-   ? 'Проверьте cron: нужны пять полей без секунд и без TZ=.' : '';
-  cron.setCustomValidity(issue);
-  cron.setAttribute('aria-invalid', issue ? 'true' : 'false');
-  error.textContent = issue;
- }
- function indicateChange() {
-  next.textContent = 'Ближайший запуск уточнится после сохранения.';
- }
- field('type').onchange = fields;
- cron.oninput = () => { validateCron(); indicateChange(); };
- cron.oninvalid = validateCron;
- field('timezone').oninput = indicateChange;
- next.textContent = 'Нет запланированного запуска.';
- row.querySelector('.remove').onclick = () => row.remove();
- reportRows.append(row);
-}
+      const tip = document.createElement('div');
+      tip.id = 'tip';
+      tip.setAttribute('role', 'tooltip');
+      tip.hidden = true;
+      const helpDelayMs = 3_000;
+      let helpTimer;
+      let helpOwner = null;
 
-function refreshReportTimes(settings) {
- clearTimeout(reportTimer);
- const current = new Map(settings.recipients.map(r => [r.id, r]));
- for (const row of reportRows.children) {
-  const r = current.get(row.dataset.id);
-  if (!r || row.querySelector('[data-report="cron"]').value !== r.cron ||
-      row.querySelector('[data-report="timezone"]').value !== r.timezone) continue;
-  const next = row.querySelector('.next-report');
-  let date = r.nextRun;
-  if (date) {
-   try {
-    date = new Intl.DateTimeFormat('ru-RU', {
-     dateStyle:'medium', timeStyle:'short', timeZone:r.timezone
-    }).format(new Date(date)) + ' (' + r.timezone + ')';
-   } catch {}
-  }
-  next.textContent = date ? 'Ближайший запуск: ' + date : 'Нет запланированного запуска.';
- }
- const times = settings.recipients.map(r => Date.parse(r.nextRun)).filter(Number.isFinite);
- if (times.length === 0) return;
- const revision = reportRevision;
- const refresh = async () => {
-  try {
-   const fresh = await api('/reports/settings', 'GET');
-   if (revision === reportRevision) refreshReportTimes(fresh);
-  } catch {
-   if (revision === reportRevision) reportTimer = setTimeout(refresh, 60_000);
-  }
- };
- reportTimer = setTimeout(refresh, Math.max(5_000, Math.min(3_600_000, Math.min(...times) - Date.now() + 1_000)));
-}
+      function closeHelp() {
+        clearTimeout(helpTimer);
+        helpOwner = null;
+        tip.hidden = true;
+      }
 
-function showReportSettings(settings) {
- reportRevision++;
- byId('reports-enabled').checked = settings.enabled;
- reportRows.replaceChildren();
- for (const r of settings.recipients) reportRow(r);
- reportForm.hidden = false;
- refreshReportTimes(settings);
-}
+      function describeControls(root) {
+        for (const owner of root.querySelectorAll('[data-help]')) {
+          const field = owner.querySelector('input, select, textarea') || owner;
+          field.setAttribute('aria-description', owner.dataset.help);
+        }
+      }
 
-async function loadReportSettings() {
- byId('report-section').hidden = false;
- byId('reports-reload').hidden = true;
- reportResult.textContent = 'Загружаем настройки сводок…';
- try {
-  showReportSettings(await api('/reports/settings', 'GET'));
-  reportResult.textContent = '';
- } catch (error) {
-  reportResult.textContent = 'Не удалось прочитать настройки сводок. ' + error.message;
-  byId('reports-reload').hidden = false;
- }
-}
-byId('reports-reload').onclick = loadReportSettings;
-byId('reports-add').onclick = () => reportRow();
-reportForm.onsubmit = async event => {
- event.preventDefault();
- const fields = byId('reports-fields');
- if (fields.disabled) return;
- const recipients = Array.from(reportRows.children, row => {
-  const recipient = {};
-  if (row.dataset.id) recipient.id = row.dataset.id;
-  for (const input of row.querySelectorAll('[data-report]:not(:disabled)')) {
-   if (input.value.trim()) recipient[input.dataset.report] = input.value.trim();
-  }
-  return recipient;
- });
- fields.disabled = true;
- try {
-  const saved = await api('/reports/settings', 'PUT', {
-   enabled: byId('reports-enabled').checked, recipients
-  });
-  showReportSettings(saved);
-  reportResult.textContent = 'Сводки сохранены.';
- } catch (error) {
-  reportResult.textContent = 'Сводки не сохранены. ' + error.message;
-  const index = Number((error.message.match(/(?:recipient|получатель)\s+(\d+)/i) || [])[1]) - 1;
-  if (/(?:cron|расписани)/i.test(error.message) && reportRows.children[index]) {
-   const row = reportRows.children[index];
-   row.querySelector('[data-report="cron"]').setAttribute('aria-invalid', 'true');
-   row.querySelector('.cron-error').textContent = 'Исправьте расписание cron.';
-  }
- } finally {
-  fields.disabled = false;
- }
-};
+      function scheduleHelp(event) {
+        if (event.pointerType === 'touch') return;
+        const owner = event.target.closest('[data-help]');
+        if (owner === helpOwner) return;
+        closeHelp();
+        if (!owner || (event.type === 'focusin' && !event.target.matches(':focus-visible'))) return;
+        helpOwner = owner;
+        helpTimer = setTimeout(() => showHelp(owner), helpDelayMs);
+      }
 
-</script>
-</body>
+      function showHelp(owner) {
+        if (owner !== helpOwner) return;
+        const rect = owner.getBoundingClientRect();
+        if (!owner.getClientRects().length || rect.bottom <= 0 || rect.top >= innerHeight) return closeHelp();
+        // A modal lives in the browser's top layer, above the rest of the document.
+        const layer = owner.closest('dialog') || document.body;
+        if (tip.parentNode !== layer) layer.append(tip);
+        tip.textContent = owner.dataset.help;
+        tip.hidden = false;
+        const width = document.documentElement.clientWidth;
+        const left = rect.left + (rect.width - tip.offsetWidth) / 2;
+        const above = rect.top - tip.offsetHeight - 6;
+        const top = above >= 6 ? above : Math.min(rect.bottom + 6, innerHeight - tip.offsetHeight - 6);
+        tip.style.left = Math.max(6, Math.min(left, width - tip.offsetWidth - 6)) + 'px';
+        tip.style.top = Math.max(6, top) + 'px';
+      }
+      // Track the control, not the individual paths in a button's SVG.
+      for (const name of ['pointerover', 'pointermove', 'focusin']) {
+        document.addEventListener(name, scheduleHelp, true);
+      }
+      document.addEventListener('pointerleave', (event) => {
+        if (event.target === helpOwner) closeHelp();
+      }, true);
+      document.addEventListener('focusout', (event) => {
+        if (helpOwner?.contains(event.target) && !helpOwner.matches(':hover')) closeHelp();
+      });
+      for (const name of ['pointercancel', 'click', 'scroll']) {
+        document.addEventListener(name, closeHelp, true);
+      }
+      window.addEventListener('resize', () => {
+        if (helpOwner && !tip.hidden) showHelp(helpOwner);
+      });
+      window.addEventListener('blur', closeHelp);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          if (!tip.hidden) event.preventDefault();
+          closeHelp();
+        }
+      });
+      describeControls(document);
+
+      async function api(path, method, data) {
+        const response = await fetch(prefix + path, {
+          method,
+          redirect: 'error',
+          cache: 'no-store',
+          headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+          body: data === undefined ? undefined : JSON.stringify(data),
+        });
+        if (response.status === 401 || response.status === 403) {
+          await forgetLogin();
+          throw new Error('CPA отклонил ключ управления. Введите его заново.');
+        }
+        const json = await response.json().catch(() => null);
+        if (!response.ok || !json) {
+          throw new Error(json?.error || 'HTTP ' + response.status);
+        }
+        return json;
+      }
+
+      const connectionDialog = byId('connection-dialog');
+      const connectionForm = byId('connection-form');
+      const connectionFields = connectionForm.querySelector('fieldset');
+      const connectionResult = byId('connection-result');
+      const backgroundKey = byId('background-key');
+      const managementURL = byId('management-url');
+
+      byId('logout').onclick = async () => {
+        if ((alerts.dirty || reports.dirty) && !confirm('Выйти без сохранения изменений?')) return;
+        clearTimeout(reportTimer);
+        key = '';
+        byId('workspace').hidden = true;
+        byId('nav').hidden = true;
+        try {
+          await forgetLogin();
+          location.reload();
+        } catch (error) {
+          loginForm.hidden = false;
+          byId('message').textContent = error.message;
+        }
+      };
+
+      function showConnection(source) {
+        const status = {
+          missing: 'Ключ для фоновой работы не задан.',
+          environment: 'Используется ключ из окружения службы CPA.',
+          settings: 'Используется ключ, сохранённый в настройках плагина.',
+        };
+        byId('connection-source').textContent = status[source] || 'Не удалось прочитать настройки подключения.';
+        byId('clear-key').hidden = source !== 'settings';
+        const notice = byId('connection-notice');
+        notice.hidden = source === 'environment' || source === 'settings';
+        notice.textContent = source === 'missing'
+          ? 'Для фонового мониторинга и сводок откройте «Настройки» и сохраните ключ управления CPA.'
+          : 'Не удалось прочитать настройки подключения к CPA.';
+      }
+
+      async function updateConnection(input) {
+        if (connectionFields.disabled) return;
+        connectionFields.disabled = true;
+        connectionResult.classList.remove('success');
+        connectionResult.textContent = input ? 'Сохраняем…' : '';
+        try {
+          const result = await api('/connection', input ? 'PUT' : 'GET', input);
+          showConnection(result.source);
+          managementURL.value = result.url || '';
+          if (input) {
+            backgroundKey.value = '';
+            connectionResult.classList.add('success');
+            connectionResult.textContent = input.clear ? 'Подключение сброшено.' : 'Подключение проверено и сохранено.';
+          }
+        } catch (error) {
+          if (!input) showConnection(null);
+          connectionResult.textContent = error.message;
+        } finally {
+          connectionFields.disabled = false;
+        }
+      }
+
+      byId('open-connection').onclick = () => {
+        connectionDialog.showModal();
+        closeHelp();
+        return updateConnection();
+      };
+      byId('close-connection').onclick = () => connectionDialog.close();
+      connectionDialog.onclose = () => {
+        closeHelp();
+        backgroundKey.value = '';
+      };
+      byId('use-login').onclick = () => {
+        if (managementURL.reportValidity()) return updateConnection({ key, url: managementURL.value.trim() });
+      };
+      byId('clear-key').onclick = () => {
+        if (confirm('Сбросить сохранённые адрес и ключ фонового мониторинга?')) {
+          return updateConnection({ clear: true });
+        }
+      };
+      connectionForm.onsubmit = (event) => {
+        event.preventDefault();
+        return updateConnection({ key: backgroundKey.value.trim(), url: managementURL.value.trim() });
+      };
+
+      const reportForm = byId('reports-form');
+      const editor = byId('editor');
+      const editorFields = byId('editor-fields');
+      const enabled = byId('reports-enabled');
+      const channels = { telegram: 'Telegram', rocketchat: 'Rocket.Chat', json: 'JSON webhook' };
+      const alerts = {
+        form,
+        rows,
+        save: byId('save'),
+        result: byId('save-result'),
+        count: byId('alert-count'),
+        items: [],
+      };
+      const reports = {
+        form: reportForm,
+        rows: byId('report-recipients'),
+        save: byId('reports-save'),
+        result: byId('reports-result'),
+        count: byId('report-count'),
+        items: [],
+      };
+      let reportTimer;
+      let reportRevision = 0;
+      const savedChats = new WeakMap();
+      const sending = new Set();
+
+      function showReports(show) {
+        closeHelp();
+        byId('alerts-tab').setAttribute('aria-pressed', String(!show));
+        byId('reports-tab').setAttribute('aria-pressed', String(show));
+        form.hidden = alerts.save.hidden = show;
+        byId('report-section').hidden = !show;
+        reports.save.hidden = !show || reportForm.hidden;
+      }
+      byId('alerts-tab').onclick = () => showReports(false);
+      byId('reports-tab').onclick = () => showReports(true);
+
+      function changed(group) {
+        group.dirty = true;
+        group.result.textContent = 'Есть несохранённые изменения.';
+        if (group === alerts) {
+          for (const button of rows.querySelectorAll('.test')) button.disabled = true;
+        }
+      }
+      form.oninput = () => changed(alerts);
+      enabled.onchange = () => {
+        changed(reports);
+        updateTimes();
+      };
+
+      async function testConnection(item, test, result) {
+        test.disabled = true;
+        result.hidden = false;
+        result.textContent = 'Проверяем…';
+        try {
+          const { accountRead, delivery } = await api('/test-connection', 'POST', { webhookId: item.id });
+          const read =
+            accountRead.status === 'ok'
+              ? 'Найдены аккаунты: ' + accountRead.names.join(', ')
+              : accountRead.message;
+          const statuses = {
+            accepted: 'Вебхук принял сообщение. Проверьте чат.',
+            partial: 'Вебхук принял только часть сообщения.',
+            failed: 'Вебхук не принял сообщение.',
+          };
+          result.textContent =
+            read + '\n' + statuses[delivery.status] + (delivery.message ? '\n' + delivery.message : '');
+        } catch (error) {
+          result.textContent = 'Не удалось запустить тест. ' + error.message;
+        } finally {
+          test.disabled = alerts.dirty;
+        }
+      }
+
+      function updateSendButton(row, item) {
+        const button = row.querySelector('.test');
+        const busy = sending.has(item.id);
+        const ready = item.id && savedChats.get(item);
+        button.disabled = busy || item.disabled || !ready;
+        button.dataset.help = busy ? 'Сводка уже отправляется.'
+          : item.disabled ? 'Включите чат и сохраните сводки для отправки.'
+          : !ready ? 'Сначала сохраните настройки этого чата.'
+          : 'Отправить сейчас. Сформирует свежую PNG-сводку только для этого чата. Расписание не изменится.';
+        button.setAttribute('aria-description', button.dataset.help);
+      }
+
+      async function sendReportNow(item) {
+        if (sending.has(item.id) || item.disabled || !savedChats.get(item)) return;
+        function status(message) {
+          const index = reports.items.findIndex((chat) => chat.id === item.id);
+          if (index < 0) return;
+          const row = reports.rows.children[index];
+          updateSendButton(row, reports.items[index]);
+          const output = row.querySelector('output');
+          output.hidden = false;
+          output.textContent = message;
+        }
+        sending.add(item.id);
+        status('Обновляем квоты и отправляем PNG-сводку…');
+        let message;
+        try {
+          const result = await api('/reports/send', 'POST', { recipientId: item.id });
+          message = result.accountsFailed
+            ? 'Сводка отправлена, но получить данные аккаунтов не удалось.'
+            : 'PNG-сводка отправлена.';
+        } catch (error) {
+          message = 'Ошибка отправки. ' + error.message;
+        } finally {
+          sending.delete(item.id);
+          status(message);
+        }
+      }
+
+      function render(group) {
+        const scheduled = group === reports;
+        if (group.rows.contains(helpOwner)) closeHelp();
+        group.rows.replaceChildren();
+        group.count.textContent = group.items.length;
+        for (const [index, item] of group.items.entries()) {
+          const row = byId('recipient').content.firstElementChild.cloneNode(true);
+          row.querySelector('.identity b').textContent = item.name;
+          row.querySelector('.symbol').append(byId(item.type).content.cloneNode(true));
+          const channel = row.querySelector('.channel');
+          const test = row.querySelector('.test');
+          if (scheduled) {
+            row.classList.add('report');
+            row.querySelector('.identity small').textContent = channels[item.type];
+            const cron = document.createElement('span');
+            cron.className = 'mono';
+            cron.textContent = item.cron;
+            const zone = document.createElement('small');
+            zone.textContent = item.timezone;
+            channel.append(cron, zone);
+            const toggle = row.querySelector('.chat-enabled');
+            toggle.checked = !item.disabled;
+            toggle.setAttribute('aria-label', 'Отправка в чат «' + item.name + '»');
+            toggle.onchange = () => {
+              item.disabled = !toggle.checked;
+              changed(reports);
+              updateSendButton(row, item);
+              updateTimes();
+            };
+            test.setAttribute('aria-label', 'Отправить сейчас в чат «' + item.name + '»');
+            test.onclick = () => sendReportNow(item);
+            updateSendButton(row, item);
+          } else {
+            row.querySelector('.checkbox').remove();
+            row.querySelector('.next-report').remove();
+            channel.textContent = channels[item.type];
+            test.disabled = !item.id || group.dirty;
+            test.onclick = () => testConnection(item, test, row.querySelector('output'));
+          }
+          row.querySelector('.edit').onclick = () => edit(group, index);
+          row.querySelector('.remove').onclick = () => {
+            group.items.splice(index, 1);
+            changed(group);
+            render(group);
+          };
+          describeControls(row);
+          group.rows.append(row);
+        }
+        if (scheduled) updateTimes();
+      }
+
+      function edit(group, index) {
+        const scheduled = group === reports;
+        const initial = group.items[index] || {};
+        const fields = byId(scheduled ? 'report-row' : 'row').content.firstElementChild.cloneNode(true);
+        editorFields.replaceChildren(fields);
+        describeControls(fields);
+        byId('editor-title').textContent = scheduled ? 'Настройки чата' : 'Настройки получателя';
+        const attr = scheduled ? 'data-report' : 'data-field';
+        const inputs = Array.from(fields.querySelectorAll('[' + attr + ']'));
+        const field = (name) => fields.querySelector('[' + attr + '="' + name + '"]');
+        for (const input of inputs) {
+          const name = input.getAttribute(attr);
+          if (initial[name] != null) {
+            input.value = typeof initial[name] === 'object' ? JSON.stringify(initial[name]) : initial[name];
+          }
+          if (initial.id && ['url', 'botToken', 'authToken', 'serverUrl', 'chatId'].includes(name))
+            input.placeholder = 'Оставьте пустым, чтобы сохранить';
+        }
+        const type = field('type');
+        function chooseChannel() {
+          const telegram = type.value === 'telegram';
+          const visible = scheduled
+            ? {
+                chatId: telegram,
+                botToken: telegram,
+                serverUrl: !telegram,
+                roomId: !telegram,
+                userId: !telegram,
+                authToken: !telegram,
+              }
+            : { url: !telegram, chatId: telegram, botToken: telegram, headers: type.value === 'json' };
+          for (const [name, show] of Object.entries(visible)) {
+            const input = field(name);
+            input.disabled = !show;
+            input.closest('label').hidden = !show;
+          }
+        }
+        chooseChannel();
+        type.onchange = chooseChannel;
+        if (scheduled) {
+          const cron = field('cron');
+          const error = fields.querySelector('.cron-error');
+          function validateCron() {
+            const parts = cron.value.trim().split(/\s+/);
+            const issue =
+              cron.value.trim() && (parts.length !== 5 || parts.some((p) => !/^[\w*?,/\-]+$/.test(p)))
+                ? 'Проверьте cron: нужны пять полей без секунд и без TZ=.'
+                : '';
+            cron.setCustomValidity(issue);
+            cron.setAttribute('aria-invalid', issue ? 'true' : 'false');
+            error.textContent = issue;
+          }
+
+          cron.oninput = cron.oninvalid = validateCron;
+          if (initial.invalidCron) {
+            cron.setAttribute('aria-invalid', 'true');
+            error.textContent = 'Исправьте расписание cron.';
+          }
+        } else {
+          field('headers').oninput = () => field('headers').setCustomValidity('');
+        }
+        byId('editor-form').onsubmit = (event) => {
+          event.preventDefault();
+          const item = {};
+          if (initial.id) item.id = initial.id;
+          if (scheduled) item.disabled = !!initial.disabled;
+          for (const input of inputs) {
+            const value = input.value.trim();
+            if (input.disabled || !value) continue;
+            const name = input.getAttribute(attr);
+            if (name === 'headers') {
+              try {
+                item.headers = JSON.parse(value);
+                if (!item.headers || Array.isArray(item.headers) || typeof item.headers !== 'object') {
+                  throw new Error('Invalid header object');
+                }
+              } catch {
+                input.setCustomValidity('Заголовки получателя должны быть объектом JSON.');
+                input.reportValidity();
+                return;
+              }
+            } else item[name] = value;
+          }
+          if (scheduled && initial.cron === item.cron && initial.timezone === item.timezone) {
+            item.nextRun = initial.nextRun;
+          }
+          if (index === undefined) group.items.push(item);
+          else group.items[index] = item;
+          editor.close();
+          changed(group);
+          render(group);
+        };
+        field('name').autofocus = true;
+        editor.showModal();
+        closeHelp();
+      }
+      byId('cancel').onclick = () => editor.close();
+      editor.onclose = () => {
+        if (editor.open) return;
+        closeHelp();
+        editorFields.replaceChildren();
+        byId('editor-form').onsubmit = null;
+      };
+      byId('add').onclick = () => edit(alerts);
+      byId('reports-add').onclick = () => edit(reports);
+
+      function display(settings) {
+        byId('threshold').value = settings.errorThreshold;
+        byId('window').value = settings.errorWindowSeconds;
+        byId('quotas').value = settings.quotaRemainingThresholds.join(', ');
+        alerts.items = settings.webhooks.map(({ id, name, type }) => ({ id, name, type }));
+        alerts.dirty = false;
+        render(alerts);
+      }
+
+      async function signIn(token, restoring = false) {
+        loginButton.disabled = remember.disabled = true;
+        key = token;
+        byId('key').value = '';
+        try {
+          display(await api('/settings', 'GET'));
+          if (!restoring) {
+            const warning = byId('login-warning');
+            warning.hidden = true;
+            try {
+              if (remember.checked) await saveLogin();
+              else await forgetLogin();
+            } catch (error) {
+              warning.textContent = remember.checked ? 'Вход выполнен, но браузер не смог сохранить ключ.' : error.message;
+              warning.hidden = false;
+            }
+          }
+          loginForm.hidden = true;
+          byId('workspace').hidden = false;
+          byId('nav').hidden = false;
+          void updateConnection();
+          byId('message').textContent = '';
+          void loadReportSettings();
+        } catch (error) {
+          key = '';
+          byId('message').textContent = 'Не удалось прочитать настройки. ' + error.message;
+        } finally {
+          loginButton.disabled = remember.disabled = false;
+        }
+      }
+      loginForm.onsubmit = (event) => {
+        event.preventDefault();
+        if (!loginButton.disabled) return signIn(byId('key').value.trim());
+      };
+
+      async function restoreLogin() {
+        const hint = byId('login-hint');
+        if (!window.isSecureContext || !crypto.subtle) {
+          hint.textContent = 'Чтобы запомнить вход, откройте панель по HTTPS или на localhost.';
+          hint.hidden = false;
+          return;
+        }
+        loginButton.disabled = true;
+        try {
+          const saved = await credential('get');
+          byId('remember-option').hidden = false;
+          if (!saved) return;
+          remembered = true;
+          let bytes;
+          try {
+            bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: saved.iv }, saved.cipher, saved.ciphertext);
+          } catch {
+            await forgetLogin();
+            byId('message').textContent = 'Не удалось восстановить вход. Введите ключ заново.';
+            return;
+          }
+          await signIn(new TextDecoder().decode(bytes), true);
+        } catch (error) {
+          hint.textContent = remembered ? error.message : 'Браузер не разрешил сохранять вход.';
+          hint.hidden = false;
+        } finally {
+          loginButton.disabled = false;
+        }
+      }
+
+      async function save(group) {
+        const fields = group.form.querySelector('fieldset');
+        if (fields.disabled) return;
+        const scheduled = group === reports;
+        fields.disabled = group.save.disabled = true;
+        group.result.textContent = 'Сохраняем…';
+        try {
+          if (scheduled) {
+            const recipients = reports.items.map(({ nextRun, invalidCron, ...item }) => item);
+            showReportSettings(
+              await api('/reports/settings', 'PUT', { enabled: enabled.checked, recipients }),
+            );
+          } else {
+            const raw = byId('quotas').value.trim();
+            const tokens = raw ? raw.split(',').map((value) => value.trim()) : [];
+            if (tokens.some((value) => !/^\d+$/.test(value)))
+              throw new Error('Проверьте пороги остатка квоты.');
+            const settings = {
+              errorThreshold: byId('threshold').valueAsNumber,
+              errorWindowSeconds: byId('window').valueAsNumber,
+              quotaRemainingThresholds: tokens.map(Number),
+              webhooks: alerts.items,
+            };
+            display(await api('/settings', 'PUT', settings));
+          }
+          group.result.textContent = scheduled ? 'Сводки сохранены.' : 'Настройки сохранены.';
+        } catch (error) {
+          group.result.textContent =
+            (scheduled ? 'Сводки не сохранены. ' : 'Настройки не сохранены. ') + error.message;
+          const index = Number((error.message.match(/(?:recipient|получатель)\s+(\d+)/i) || [])[1]) - 1;
+          if (scheduled && /(?:cron|расписани)/i.test(error.message) && reports.items[index]) {
+            reports.items[index].invalidCron = true;
+            if (!byId('report-section').hidden && !editor.open) edit(reports, index);
+          }
+        } finally {
+          fields.disabled = group.save.disabled = false;
+        }
+      }
+      for (const group of [alerts, reports]) {
+        group.form.onsubmit = (event) => {
+          event.preventDefault();
+          return save(group);
+        };
+      }
+
+      function updateTimes() {
+        for (const [index, item] of reports.items.entries()) {
+          const next = reports.rows.children[index].querySelector('.next-report');
+          next.classList.toggle('paused', !!item.disabled);
+          if (item.disabled) next.textContent = 'Чат выключен';
+          else if (!enabled.checked) next.textContent = 'Расписание выключено';
+          else if (reports.dirty && (!savedChats.get(item) || !item.nextRun))
+            next.textContent = 'Уточнится после сохранения';
+          else if (!item.nextRun) next.textContent = 'Нет запланированного запуска';
+          else {
+            try {
+              next.textContent = new Intl.DateTimeFormat('ru-RU', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: item.timezone,
+              }).format(new Date(item.nextRun));
+            } catch {
+              next.textContent = item.nextRun;
+            }
+          }
+        }
+      }
+
+      function refreshReportTimes(settings) {
+        clearTimeout(reportTimer);
+        const current = new Map(settings.recipients.map((r) => [r.id, r]));
+        for (const item of reports.items) {
+          const saved = current.get(item.id);
+          if (saved && saved.cron === item.cron && saved.timezone === item.timezone)
+            item.nextRun = saved.nextRun;
+        }
+        updateTimes();
+        const times = settings.recipients.map((r) => Date.parse(r.nextRun)).filter(Number.isFinite);
+        if (times.length === 0) return;
+        const revision = reportRevision;
+        const refresh = async () => {
+          try {
+            const fresh = await api('/reports/settings', 'GET');
+            if (revision === reportRevision) refreshReportTimes(fresh);
+          } catch {
+            if (revision === reportRevision) reportTimer = setTimeout(refresh, 60_000);
+          }
+        };
+        reportTimer = setTimeout(
+          refresh,
+          Math.max(5_000, Math.min(3_600_000, Math.min(...times) - Date.now() + 1_000)),
+        );
+      }
+
+      function showReportSettings(settings) {
+        reportRevision++;
+        enabled.checked = settings.enabled;
+        reports.items = settings.recipients;
+        for (const item of reports.items) savedChats.set(item, !item.disabled);
+        reports.dirty = false;
+        render(reports);
+        reportForm.hidden = false;
+        reports.save.hidden = byId('report-section').hidden;
+        refreshReportTimes(settings);
+      }
+      const reportResult = reports.result;
+      async function loadReportSettings() {
+        byId('reports-reload').hidden = true;
+        reportResult.textContent = 'Загружаем настройки сводок…';
+        try {
+          showReportSettings(await api('/reports/settings', 'GET'));
+          reportResult.textContent = '';
+        } catch (error) {
+          reportResult.textContent = 'Не удалось прочитать настройки сводок. ' + error.message;
+          byId('reports-reload').hidden = false;
+        }
+      }
+      byId('reports-reload').onclick = loadReportSettings;
+      const loginReady = restoreLogin();
+    </script>
+  </body>
 </html>

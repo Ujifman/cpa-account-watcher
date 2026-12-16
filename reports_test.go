@@ -65,6 +65,98 @@ type blockingReportSource struct {
 	count                       atomic.Int32
 }
 
+type manualReportSender struct {
+	calls int
+	chat  scheduledRecipient
+}
+
+func (s *manualReportSender) sendReport(_ context.Context, chat scheduledRecipient, pages []reportPage) error {
+	s.calls++
+	s.chat = chat
+	if len(pages) == 0 || len(pages[0].PNG) == 0 {
+		return os.ErrInvalid
+	}
+	return nil
+}
+
+func TestManualReportAndChatPause(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reports.json")
+	sender := &manualReportSender{}
+	r := newScheduledReports(t.Context(), path, &stubCPA{}, sender)
+	defer r.stop()
+	w := &watcher{reports: r}
+	request := func(method, route, body string, want int) string {
+		t.Helper()
+		resp := w.manage(managementRequest{method, route, []byte(body)})
+		if resp.StatusCode != want || bytes.Contains(resp.Body, []byte("secret")) {
+			t.Fatalf("%s %s: got %d, want %d", method, route, resp.StatusCode, want)
+		}
+		return string(resp.Body)
+	}
+	const chat = `"id":"ops","name":"Ops","type":"telegram","cron":"0 9 * * *"`
+	const send = `{"recipientId":"ops"}`
+	request("PUT", reportSettingsRoute, `{"enabled":false,"recipients":[{`+chat+`,"chatId":"42","botToken":"123:secret"}]}`, 200)
+	request("GET", reportSendRoute, "", 405)
+	request("POST", reportSendRoute, `{"recipientId":"ops","chatId":"99"}`, 400)
+	request("POST", reportSendRoute, `{"recipientId":"missing"}`, 404)
+	request("POST", reportSendRoute, send, 200)
+	if sender.calls != 1 || sender.chat.ChatID != "42" {
+		t.Fatal("manual send did not use only the saved chat")
+	}
+	paused := request("PUT", reportSettingsRoute, `{"enabled":true,"recipients":[{`+chat+`,"disabled":true}]}`, 200)
+	if !strings.Contains(paused, `"nextRun":""`) || !strings.Contains(paused, `"disabled":true`) {
+		t.Fatal("paused chat still has a next run")
+	}
+	saved, err := loadReportSettings(path)
+	if err != nil || len(saved.Recipients) != 1 || !saved.Recipients[0].Disabled || saved.Recipients[0].BotToken != "123:secret" {
+		t.Fatal("paused chat or its token did not survive reload")
+	}
+	request("POST", reportSendRoute, send, 409)
+	resumed := request("PUT", reportSettingsRoute, `{"enabled":true,"recipients":[{`+chat+`,"disabled":false}]}`, 200)
+	if strings.Contains(resumed, `"nextRun":""`) || sender.calls != 1 {
+		t.Fatal("pause or resume did not take effect")
+	}
+	request("POST", reportSendRoute, send, 200)
+	if sender.calls != 2 || sender.chat.BotToken != "123:secret" {
+		t.Fatal("resumed chat did not use saved credentials")
+	}
+}
+
+func TestManualReportBlocksDuplicateAndCancelsOnPause(t *testing.T) {
+	source := &blockingReportSource{started: make(chan struct{}, 1), release: make(chan struct{}), cancelled: make(chan struct{}, 1)}
+	sender := &manualReportSender{}
+	r := newScheduledReports(t.Context(), filepath.Join(t.TempDir(), "reports.json"), source, sender)
+	defer r.stop()
+	const config = `{"enabled":false,"recipients":[{"id":"ops","name":"Ops","type":"telegram","cron":"0 9 * * *","chatId":"42","botToken":"123:secret"}]}`
+	save := func(body string) {
+		t.Helper()
+		if resp := r.manage(managementRequest{"PUT", reportSettingsRoute, []byte(body)}); resp.StatusCode != 200 {
+			t.Fatalf("unexpected save status %d", resp.StatusCode)
+		}
+	}
+	save(config)
+	req := managementRequest{"POST", reportSendRoute, []byte(`{"recipientId":"ops"}`)}
+	done := make(chan int, 1)
+	go func() { done <- r.sendNow(req).StatusCode }()
+	select {
+	case <-source.started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("manual read never started")
+	}
+	if r.sendNow(req).StatusCode != 409 {
+		t.Fatal("duplicate send accepted")
+	}
+	save(strings.Replace(config, `"id":"ops"`, `"id":"ops","disabled":true`, 1))
+	select {
+	case code := <-done:
+		if code != 409 || sender.calls != 0 {
+			t.Fatal("paused chat sent a report")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("pause did not stop the manual read")
+	}
+}
+
 func (s *blockingReportSource) accounts(ctx context.Context) ([]observedAccount, error) {
 	s.count.Add(1)
 	s.started <- struct{}{}

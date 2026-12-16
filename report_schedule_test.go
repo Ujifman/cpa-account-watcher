@@ -24,7 +24,9 @@ func TestReportSchedulerStepsAndSkipsMissedSlots(t *testing.T) {
 
 		a := scheduledRecipient{ID: "a", Type: "telegram", Cron: "0 9 * * *", Timezone: "UTC"}
 		b := scheduledRecipient{ID: "b", Type: "rocketchat", Cron: "2,4,10,12 9 * * *", Timezone: "UTC"}
-		s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{a, b}})
+		paused := a
+		paused.ID, paused.Disabled = "paused", true
+		s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{a, b, paused}})
 
 		step := func(minutes int, want string) {
 			t.Helper()

@@ -4,4 +4,6 @@
 !go.sum
 !*.go
 !ui.html
+!install.sh
+!README.md
 !LICENSE
