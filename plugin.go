@@ -23,6 +23,9 @@ const watcherLogo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"
 //go:embed ui.html
 var page []byte
 
+// Release builds set this from the Git tag using -ldflags -X.
+var pluginVersion = "0.0.0-dev"
+
 var pluginMu sync.Mutex
 var running *watcher
 
@@ -63,7 +66,7 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		}
 		return map[string]any{"schema_version": 12,
 			"metadata": map[string]any{
-				"Name": "Account Watcher", "Version": "0.6.2", "Author": "Ujifman",
+				"Name": "Account Watcher", "Version": pluginVersion, "Author": "Ujifman",
 				"GitHubRepository": "https://github.com/Ujifman/cpa-account-watcher",
 				"Logo":             "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(watcherLogo)),
 				"Description":      "Upstream account health alerts and scheduled quota reports",
@@ -84,7 +87,7 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 				{"Method": "POST", "Path": reportSendRoute},
 				{"Method": "GET", "Path": reportSettingsRoute},
 				{"Method": "PUT", "Path": reportSettingsRoute}},
-			"resources": []map[string]string{{"Path": "/ui", "Menu": "Account Watcher", "Description": "Уведомления об аккаунтах и квотах"}},
+			"resources": []map[string]string{{"Path": "/ui", "Menu": "Account Watcher", "Description": "Account and quota alerts"}},
 		}, nil
 
 	case "management.handle":
@@ -251,17 +254,17 @@ func (w *watcher) testConnection(destination webhook) testResult {
 	switch {
 	case err != nil:
 		read.Status = "error"
-		read.Message = "Не удалось прочитать список аккаунтов."
+		read.Message = messageText("readFailed")
 	case len(accounts) == 0:
 		read.Status = "empty"
-		read.Message = "Аккаунты не найдены."
+		read.Message = messageText("empty") + "."
 	default:
 		read.Status = "ok"
 		for _, a := range accounts {
 			read.Names = append(read.Names, a.Name)
 		}
 		slices.Sort(read.Names)
-		lines = append([]string{"Найдены аккаунты:"}, read.Names...)
+		lines = append([]string{messageText("found")}, read.Names...)
 	}
 	if len(lines) == 0 {
 		lines = []string{read.Message}

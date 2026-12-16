@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Account Watcher — плановые сводки",
+    "title": "Account Watcher scheduled reports",
     "version": "0.2.0",
-    "description": "Настройки плановых PNG-сводок. Событийные алерты управляются отдельно."
+    "description": "Scheduled PNG report settings. Event alerts are managed separately."
   },
   "security": [
     {
@@ -14,10 +14,10 @@
     "/v0/management/plugins/account-watcher/reports/settings": {
       "get": {
         "operationId": "getScheduledAccountReportSettings",
-        "summary": "Прочитать настройки сводок",
+        "summary": "Read report settings",
         "responses": {
           "200": {
-            "description": "Настройки без токенов и URL Rocket.Chat.",
+            "description": "Settings without tokens or the Rocket.Chat URL.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27,13 +27,13 @@
             }
           },
           "401": {
-            "description": "Отсутствует management-ключ или ключ некорректен."
+            "description": "Missing or invalid management key."
           },
           "403": {
-            "description": "Доступ запрещён CLIProxyAPI."
+            "description": "CLIProxyAPI denied access."
           },
           "503": {
-            "description": "Плагин или планировщик недоступен.",
+            "description": "Plugin or scheduler unavailable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -46,7 +46,7 @@
       },
       "put": {
         "operationId": "replaceScheduledAccountReportSettings",
-        "summary": "Сохранить настройки сводок",
+        "summary": "Save report settings",
         "requestBody": {
           "required": true,
           "content": {
@@ -59,7 +59,7 @@
         },
         "responses": {
           "200": {
-            "description": "Настройки сохранены. Секреты не возвращаются.",
+            "description": "Settings saved. The response excludes secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -69,7 +69,7 @@
             }
           },
           "400": {
-            "description": "Настройки отклонены и предыдущие значения не изменены.",
+            "description": "Settings rejected. Previous values remain unchanged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -79,13 +79,13 @@
             }
           },
           "401": {
-            "description": "Отсутствует management-ключ или ключ некорректен."
+            "description": "Missing or invalid management key."
           },
           "403": {
-            "description": "Доступ запрещён CLIProxyAPI."
+            "description": "CLIProxyAPI denied access."
           },
           "500": {
-            "description": "Не удалось записать настройки.",
+            "description": "Could not write settings.",
             "content": {
               "application/json": {
                 "schema": {
@@ -95,7 +95,7 @@
             }
           },
           "503": {
-            "description": "Плагин или планировщик недоступен.",
+            "description": "Plugin or scheduler unavailable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -113,7 +113,7 @@
       "managementKey": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Management-ключ CLIProxyAPI."
+        "description": "CLIProxyAPI management key."
       }
     },
     "schemas": {
@@ -128,11 +128,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Идентификатор получателя. Для нового получателя можно опустить."
+            "description": "Recipient identifier. Optional for a new recipient."
           },
           "name": {
             "type": "string",
-            "description": "Название получателя."
+            "description": "Recipient name."
           },
           "type": {
             "type": "string",
@@ -143,14 +143,14 @@
           },
           "cron": {
             "type": "string",
-            "description": "Пять полей cron без секунд и без TZ=.",
+            "description": "Five cron fields without seconds or TZ=.",
             "examples": [
               "0 9 * * 1-5"
             ]
           },
           "timezone": {
             "type": "string",
-            "description": "Часовой пояс IANA.",
+            "description": "IANA time zone.",
             "default": "UTC",
             "examples": [
               "Europe/Moscow"
@@ -158,29 +158,29 @@
           },
           "chatId": {
             "type": "string",
-            "description": "ID чата Telegram."
+            "description": "Telegram chat ID."
           },
           "roomId": {
             "type": "string",
-            "description": "ID комнаты Rocket.Chat."
+            "description": "Rocket.Chat room ID."
           },
           "userId": {
             "type": "string",
-            "description": "ID пользователя Rocket.Chat."
+            "description": "Rocket.Chat user ID."
           },
           "botToken": {
             "type": "string",
-            "description": "Токен Telegram. Пустое значение сохраняет текущий токен для существующего получателя.",
+            "description": "Telegram token. An empty value keeps the current token for an existing recipient.",
             "writeOnly": true
           },
           "serverUrl": {
             "type": "string",
-            "description": "HTTPS-адрес Rocket.Chat. Пустое значение сохраняет текущий адрес.",
+            "description": "Rocket.Chat HTTPS address. An empty value keeps the current address.",
             "writeOnly": true
           },
           "authToken": {
             "type": "string",
-            "description": "Токен Rocket.Chat. При смене URL или пользователя нужно указать новый токен.",
+            "description": "Rocket.Chat token. Changing the URL or user requires a new token.",
             "writeOnly": true
           }
         }
@@ -199,11 +199,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Идентификатор получателя. Для нового получателя можно опустить."
+            "description": "Recipient identifier. Optional for a new recipient."
           },
           "name": {
             "type": "string",
-            "description": "Название получателя."
+            "description": "Recipient name."
           },
           "type": {
             "type": "string",
@@ -214,14 +214,14 @@
           },
           "cron": {
             "type": "string",
-            "description": "Пять полей cron без секунд и без TZ=.",
+            "description": "Five cron fields without seconds or TZ=.",
             "examples": [
               "0 9 * * 1-5"
             ]
           },
           "timezone": {
             "type": "string",
-            "description": "Часовой пояс IANA.",
+            "description": "IANA time zone.",
             "default": "UTC",
             "examples": [
               "Europe/Moscow"
@@ -229,19 +229,19 @@
           },
           "chatId": {
             "type": "string",
-            "description": "ID чата Telegram."
+            "description": "Telegram chat ID."
           },
           "roomId": {
             "type": "string",
-            "description": "ID комнаты Rocket.Chat."
+            "description": "Rocket.Chat room ID."
           },
           "userId": {
             "type": "string",
-            "description": "ID пользователя Rocket.Chat."
+            "description": "Rocket.Chat user ID."
           },
           "nextRun": {
             "type": "string",
-            "description": "Ближайшее время по указанному расписанию в формате RFC 3339. Пустое значение означает, что запуск не вычислен."
+            "description": "Next scheduled run in RFC 3339 format. An empty value means the next run has not been calculated."
           }
         }
       },

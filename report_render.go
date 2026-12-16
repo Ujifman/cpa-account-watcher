@@ -38,7 +38,6 @@ const (
 	reportMaxPNG      = 8_000_000
 	reportPillPad     = 14
 	reportChipGap     = 10
-	noReportData      = "Нет данных"
 )
 
 type reportTone struct{ fg, bg *image.Uniform }
@@ -87,22 +86,22 @@ type reportChip struct {
 }
 
 func (s reportStats) chips() [3]reportChip {
-	pause := reportChip{fmt.Sprintf("Модели на паузе · %d", s.paused), reportAmber}
+	pause := reportChip{fmt.Sprintf(messageText("paused"), s.paused), reportAmber}
 	switch {
 	case s.pauseUnknown == s.total:
-		pause = reportChip{"Паузы: нет данных", reportGray}
+		pause = reportChip{messageText("pauseNA"), reportGray}
 	case s.pauseUnknown > 0:
-		pause.text = fmt.Sprintf("На паузе %d · неизвестно %d", s.paused, s.pauseUnknown)
+		pause.text = fmt.Sprintf(messageText("pausedUnknown"), s.paused, s.pauseUnknown)
 	}
 	return [3]reportChip{
-		{fmt.Sprintf("Аккаунтов %d", s.total), reportBlue},
+		{fmt.Sprintf(messageText("accounts"), s.total), reportBlue},
 		pause,
-		{fmt.Sprintf("Квоты: н/д · %d", s.noQuotas), reportGray},
+		{fmt.Sprintf(messageText("noQuota"), s.noQuotas), reportGray},
 	}
 }
 
 func (s reportStats) caption() string {
-	return fmt.Sprintf("Аккаунтов %d · доступно %d · недоступно %d · статус неизвестен %d · без квот %d",
+	return fmt.Sprintf(messageText("summary"),
 		s.total, s.available, s.unavailable, s.unknown, s.noQuotas)
 }
 
@@ -125,7 +124,7 @@ func renderReport(ctx context.Context, s reportSnapshot, zone *time.Location) ([
 		{&f.small, goregular.TTF, 19}, {&f.label, gobold.TTF, 19},
 		{&f.strong, gobold.TTF, 24}, {&f.title, gobold.TTF, 42},
 	} {
-		face, err := newReportFace(spec.data, spec.size)
+		face, err := newReportFace(reportFont(spec.data), spec.size)
 		if err != nil {
 			return nil, err
 		}
@@ -136,9 +135,9 @@ func renderReport(ctx context.Context, s reportSnapshot, zone *time.Location) ([
 	var message string
 	switch {
 	case s.AccountsFailed:
-		message = "Не удалось получить данные"
+		message = messageText("failed")
 	case len(s.Accounts) == 0:
-		message = "Аккаунты не найдены"
+		message = messageText("empty")
 	}
 	caption := stamp + " · " + message
 	pages := [][]reportCard{nil}
@@ -156,7 +155,7 @@ func renderReport(ctx context.Context, s reportSnapshot, zone *time.Location) ([
 	for i, cards := range pages {
 		part, pageCaption := "", caption
 		if len(pages) > 1 {
-			part = fmt.Sprintf("Часть %d/%d", i+1, len(pages))
+			part = fmt.Sprintf(messageText("part"), i+1, len(pages))
 			pageCaption += " · " + part
 		}
 		pngBytes, err := drawReportPage(ctx, cards, message, displayStamp, part, stats, f)
@@ -193,7 +192,7 @@ func layoutReportCards(ctx context.Context, s reportSnapshot, zone *time.Locatio
 		if err := ctx.Err(); err != nil {
 			return nil, stats, err
 		}
-		card := reportCard{provider: a.Provider, plan: a.Plan, status: "Неизвестно", tone: reportGray}
+		card := reportCard{provider: a.Provider, plan: a.Plan, status: messageText("unknown"), tone: reportGray}
 		switch strings.ToLower(a.Provider) {
 		case "codex":
 			card.provider = "Codex"
@@ -203,22 +202,22 @@ func layoutReportCards(ctx context.Context, s reportSnapshot, zone *time.Locatio
 		switch a.State {
 		case reportAvailable:
 			stats.available++
-			card.status, card.tone = "Доступен", reportGreen
+			card.status, card.tone = messageText("available"), reportGreen
 		case reportUnavailable:
 			stats.unavailable++
-			card.status, card.tone = "Недоступен", reportRed
+			card.status, card.tone = messageText("unavailable"), reportRed
 		default:
 			stats.unknown++
 		}
 		switch {
 		case a.ModelsPaused == nil:
 			stats.pauseUnknown++
-			card.status += " · паузы неизвестны"
+			card.status += messageText("pauseUnknown")
 		case !*a.ModelsPaused:
-			card.status += " · пауз нет"
+			card.status += messageText("noPauses")
 		default:
 			stats.paused++
-			card.status += " · модели на паузе"
+			card.status += messageText("modelPause")
 			if a.State == reportAvailable || a.State == reportUnknown {
 				card.tone = reportAmber
 			}
@@ -227,7 +226,7 @@ func layoutReportCards(ctx context.Context, s reportSnapshot, zone *time.Locatio
 		card.billingTitle, card.billingValue = reportBilling(a, zone)
 		base := 126 + 30*len(card.name)
 		if len(a.Windows) == 0 {
-			card.windows = append(card.windows, reportCardWindow{label: []string{"Квоты не получены · Нет данных"}, height: 32, tone: reportGray})
+			card.windows = append(card.windows, reportCardWindow{label: []string{messageText("missing")}, height: 32, tone: reportGray})
 		}
 		known := false
 		fullHeight := base
@@ -284,12 +283,12 @@ func layoutReportCards(ctx context.Context, s reportSnapshot, zone *time.Locatio
 func layoutReportWindow(at time.Time, q reportWindow, zone *time.Location, face font.Face) reportCardWindow {
 	name := q.Name
 	if name == "" {
-		name = "Без названия"
+		name = messageText("untitled")
 	}
-	row := reportCardWindow{value: noReportData, reset: "Сброс · " + noReportData, tone: reportGray}
+	row := reportCardWindow{value: messageText("noData"), reset: messageText("reset") + "· " + messageText("noData"), tone: reportGray}
 	if q.Remaining != nil {
 		p := *q.Remaining
-		row.value = reportPercent(p) + " осталось"
+		row.value = reportPercent(p) + messageText("left")
 		row.fill = int(math.Round(reportInner * p / 100))
 		switch {
 		case p >= 70:
@@ -302,7 +301,7 @@ func layoutReportWindow(at time.Time, q reportWindow, zone *time.Location, face 
 	}
 	if q.ResetsAt.After(at) && !q.ResetsAt.IsZero() {
 		local := q.ResetsAt.In(zone)
-		row.reset = "Сброс " + local.Format("02.01.2006 в 15:04 (UTC-07:00)") + " · через " + reportUntilReset(at, q.ResetsAt)
+		row.reset = messageText("reset") + local.Format(resetLayout()) + messageText("until") + reportUntilReset(at, q.ResetsAt)
 	}
 	row.label = wrapReportText(face, name, reportInner-reportTextWidth(face, row.value)-20, reportWindowLines)
 	row.height = 63 + 24*(len(row.label)-1)
@@ -311,16 +310,26 @@ func layoutReportWindow(at time.Time, q reportWindow, zone *time.Location, face 
 
 func reportBilling(a reportAccount, zone *time.Location) (string, string) {
 	if a.ActiveUntil.IsZero() {
-		return "Следующая оплата", noReportData
+		return messageText("billing"), messageText("noData")
 	}
 	date := a.ActiveUntil
 	if !a.ActiveUntilDateOnly {
 		date = date.In(zone)
 	}
-	return "Подписка активна до", reportDate(date)
+	return messageText("active"), reportDate(date)
+}
+
+func resetLayout() string {
+	if languages[notificationLanguage] == "ru" {
+		return "02.01.2006 в 15:04 (UTC-07:00)"
+	}
+	return "2006-01-02 15:04 (UTC-07:00)"
 }
 
 func reportDate(t time.Time) string {
+	if languages[notificationLanguage] != "ru" {
+		return t.Format("2006-01-02")
+	}
 	months := [...]string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
 	return fmt.Sprintf("%d %s %d", t.Day(), months[t.Month()-1], t.Year())
 }
@@ -345,18 +354,18 @@ func reportPercent(percent float64) string {
 
 func reportUntilReset(at, reset time.Time) string {
 	if !reset.After(at) || reset.IsZero() {
-		return noReportData
+		return messageText("noData")
 	}
 	minutes := int64(reset.Sub(at) / time.Minute)
 	switch {
 	case minutes == 0:
-		return "<1 мин"
+		return messageText("minute")
 	case minutes < 60:
-		return fmt.Sprintf("%d мин", minutes)
+		return fmt.Sprintf(messageText("minutes"), minutes)
 	case minutes < 1440:
-		return fmt.Sprintf("%d ч %02d мин", minutes/60, minutes%60)
+		return fmt.Sprintf(messageText("hours"), minutes/60, minutes%60)
 	default:
-		return fmt.Sprintf("%d д %d ч", minutes/1440, minutes/60%24)
+		return fmt.Sprintf(messageText("days"), minutes/1440, minutes/60%24)
 	}
 }
 
@@ -447,7 +456,7 @@ func drawReportPage(ctx context.Context, cards []reportCard, message, stamp, par
 
 	rect(0, 0, reportWidth, 5, reportBlue.fg)
 	write(reportMargin, 43, f.label, "ACCOUNT WATCHER / CLIPROXYAPI", reportBlue.fg)
-	write(reportMargin, 94, f.title, "Сводка по аккаунтам", reportInk)
+	write(reportMargin, 94, f.title, messageText("title"), reportInk)
 	write(reportMargin, 130, f.small, stamp, reportSecondary)
 	if part != "" {
 		pill(reportWidth-reportMargin-reportTextWidth(f.label, part)-2*reportPillPad, 22, part, reportBlue)
@@ -471,14 +480,14 @@ func drawReportPage(ctx context.Context, cards []reportCard, message, stamp, par
 		rounded(reportMargin+1, y+1, reportWidth-2*reportMargin-2, card.height-2, 17, reportPaper)
 		statusX := right - reportTextWidth(f.label, card.status) - 2*reportPillPad
 		pill(statusX, y+19, card.status, card.tone)
-		provider := reportBadgeLabel(f.label, card.provider, "Провайдер неизвестен", 195)
+		provider := reportBadgeLabel(f.label, card.provider, messageText("provider"), 195)
 		next := left + pill(left, y+19, provider, reportBlue) + 8
-		plan := reportBadgeLabel(f.label, card.plan, "Тариф неизвестен", statusX-next-36)
+		plan := reportBadgeLabel(f.label, card.plan, messageText("plan"), statusX-next-36)
 		pill(next, y+19, plan, reportGray)
 
 		baseline := y + 80
 		if card.continued {
-			write(left, baseline-1, f.small, "Продолжение", reportGray.fg)
+			write(left, baseline-1, f.small, messageText("continued"), reportGray.fg)
 			baseline += 24
 		}
 		for _, line := range card.name {

@@ -13,3 +13,10 @@
 /auth/
 /settings.json
 /reports.json
+/connection.json
+/auths/
+/logs/
+*.log
+*.pem
+*.key
+/node_modules/

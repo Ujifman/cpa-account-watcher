@@ -19,12 +19,17 @@ ENV PATH=/usr/local/go/bin:${PATH}
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
-COPY *.go ui.html ./
+COPY *.go ui.html report-*.ttf ./
 ARG GO_TEST_RACE=true
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go vet ./... && go test -race="$GO_TEST_RACE" ./...
+SHELL ["/bin/bash", "-c"]
+ARG RELEASE_VERSION=0.0.0-dev
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    mkdir -p /out && CGO_ENABLED=1 go build -trimpath -buildmode=c-shared -o /out/account-watcher.so . && \
+    if [ "$RELEASE_VERSION" != 0.0.0-dev ]; then \
+        [[ "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1; \
+    fi && \
+    mkdir -p /out && CGO_ENABLED=1 go build -trimpath -ldflags="-X main.pluginVersion=$RELEASE_VERSION" -buildmode=c-shared -o /out/account-watcher.so . && \
     getconf GNU_LIBC_VERSION | grep -Fx 'glibc 2.17' && \
     max_glibc="$(readelf --version-info /out/account-watcher.so | sed -n 's/.*Name: GLIBC_\([0-9.]*\).*/\1/p' | sort -V | tail -n 1)" && \
     test -n "$max_glibc" && printf 'Plugin requires glibc %s\n' "$max_glibc" && \
@@ -32,21 +37,20 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 
 FROM build AS package
 ARG TARGETARCH
-ARG RELEASE_VERSION=0.6.2
-COPY LICENSE README.md /out/package/
+COPY OFL.txt LICENSE README.md SECURITY.md CONTRIBUTING.md /out/package/
 COPY --chmod=0755 install.sh /out/package/install.sh
 RUN bash -n /out/package/install.sh
 RUN --mount=type=cache,target=/go/pkg/mod \
-    printf '%s\n' "$RELEASE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && \
     mkdir -p /out/package/licenses /out/release && \
     cp /out/account-watcher.so /out/package/ && \
     cp /usr/local/go/LICENSE /out/package/licenses/go.txt && \
     cp "$(go list -m -f '{{.Dir}}' github.com/robfig/cron/v3)/LICENSE" /out/package/licenses/robfig-cron.txt && \
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/image)/LICENSE" /out/package/licenses/golang-x-image.txt && \
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/text)/LICENSE" /out/package/licenses/golang-x-text.txt && \
+    cp "$(go list -m -f '{{.Dir}}' golang.org/x/image)/font/gofont/ttfs/README" /out/package/licenses/go-fonts.txt && \
     archive="account-watcher_${RELEASE_VERSION}_linux_${TARGETARCH}.zip" && \
     cd /out/package && \
-    /opt/python/cp311-cp311/bin/python -m zipfile -c "/out/release/$archive" account-watcher.so install.sh README.md LICENSE licenses && \
+    /opt/python/cp311-cp311/bin/python -m zipfile -c "/out/release/$archive" account-watcher.so install.sh README.md SECURITY.md CONTRIBUTING.md LICENSE OFL.txt licenses && \
     /opt/python/cp311-cp311/bin/python -m zipfile -e "/out/release/$archive" /tmp/verify-package && \
     cmp install.sh /tmp/verify-package/install.sh && \
     cd /out/release && sha256sum "$archive" > checksums.txt && sha256sum --check checksums.txt

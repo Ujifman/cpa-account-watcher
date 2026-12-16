@@ -2,82 +2,87 @@
 
 ## Purpose
 
-Даёт администратору регулярный снимок состояния аккаунтов и квот CLIProxyAPI в выбранном чате, независимо от событийных алертов.
+Administrators receive regular snapshots of CLIProxyAPI accounts and quotas in selected chats, independently of event alerts.
 
 ## ADDED Requirements
 
-### Requirement: Независимое включение и получатели
-Плагин SHALL предоставить отдельный выключатель сводок и список получателей в защищённых настройках Management Center. Новая функция SHALL быть выключена по умолчанию. У каждого получателя SHALL быть тип Telegram или Rocket.Chat, параметры выбранного чата, своё расписание и часовой пояс. Настройки SHALL сохраняться после перезапуска.
+### Requirement: Independent controls and recipients
 
-#### Scenario: Раздельное управление функциями
-- **WHEN** администратор включает или выключает сводки
-- **THEN** событийные уведомления продолжают работать по прежним правилам
-- **AND** выключенные сводки не запускают новые плановые отправки
+The plugin SHALL provide a separate report switch and recipient list in the protected Management Center settings. Scheduled reports SHALL be off by default. Each recipient SHALL have a Telegram or Rocket.Chat delivery type, chat settings, schedule and time zone. These settings SHALL persist across restarts.
 
-#### Scenario: Два разных расписания
-- **GIVEN** получатель Telegram настроен на 09:00, а получатель Rocket.Chat — на 18:00
-- **WHEN** наступает время первого расписания
-- **THEN** сводку получает только назначенный для него чат
+#### Scenario: Independent controls
+- **WHEN** the administrator turns reports on or off
+- **THEN** event alerts continue under their existing rules
+- **AND** turning reports off prevents new scheduled deliveries
 
-### Requirement: Проверка cron и часового пояса
-Плагин SHALL проверять на сервере пять полей cron без секунд и существование выбранного часового пояса IANA. Некорректный ввод MUST быть отклонён с указанием ошибочного поля без замены действующих настроек. Для корректного расписания интерфейс SHALL показывать ближайший запуск с часовым поясом.
+#### Scenario: Different schedules
+- **GIVEN** a Telegram recipient scheduled for 09:00 and a Rocket.Chat recipient scheduled for 18:00
+- **WHEN** the first schedule becomes due
+- **THEN** only the chat assigned to that schedule receives the report
 
-#### Scenario: Рабочие дни в 09:00 по Москве
-- **WHEN** администратор сохраняет `0 9 * * 1-5` с поясом `Europe/Moscow`
-- **THEN** расписание принимается и ближайший запуск показан по московскому времени
+### Requirement: Cron and time zone validation
 
-#### Scenario: Ошибка cron или зоны
-- **WHEN** администратор сохраняет `61 9 * * *`, выражение с шестью полями или неизвестную часовую зону
-- **THEN** интерфейс указывает ошибку и последнее валидное расписание продолжает действовать
+The server SHALL require a five-field cron expression without seconds and a valid IANA time zone. It MUST reject invalid input, identify the invalid field and preserve the active settings. For a valid schedule the interface SHALL display the next run and its time zone.
 
-### Requirement: Свежий снимок аккаунтов и квот
-Перед отправкой плагин SHALL перечитать аккаунты и запросить свежие данные у доступных источников квоты. Снимок SHALL содержать время получения данных, имя и наблюдаемое состояние аккаунта, каждое доступное окно квоты, его процент остатка и время до сброса, когда оно известно.
+#### Scenario: Weekdays at 09:00 in Moscow
+- **WHEN** the administrator saves `0 9 * * 1-5` with `Europe/Moscow`
+- **THEN** the server accepts the schedule and the interface shows the next run in Moscow time
 
-#### Scenario: У аккаунта несколько окон
-- **WHEN** источник возвращает краткосрочную и недельную квоты с разными остатками и моментами сброса
-- **THEN** сводка показывает оба окна отдельно и рассчитывает время до каждого сброса на момент снимка
+#### Scenario: Invalid cron expression or time zone
+- **WHEN** the administrator submits `61 9 * * *`, a six-field expression or an unknown time zone
+- **THEN** the interface identifies the error and the last valid schedule stays active
 
-#### Scenario: Источник квоты недоступен
-- **WHEN** источник одного аккаунта не вернул свежий процент остатка или время сброса
-- **THEN** недоступные значения помечены «нет данных» и не подменяются нулём или старым значением
-- **AND** доступные данные остальных аккаунтов остаются в сводке
+### Requirement: Fresh account and quota snapshot
 
-#### Scenario: Отсутствие аккаунтов или ошибка чтения
-- **WHEN** CLIProxyAPI возвращает пустой список или чтение списка не удаётся
-- **THEN** сообщение различает «аккаунты не найдены» и «не удалось получить данные»
+Before sending a report, the plugin SHALL reload accounts and request fresh data from available quota sources. The snapshot SHALL include the observation time, each account's name and observed state, each available quota window, its remaining percentage and the time until reset when known.
 
-### Requirement: Изображение с текстовой подписью
-Плагин SHALL доставлять в запланированный чат PNG-снимок из карточек аккаунтов и краткую текстовую подпись. Карточка SHALL показывать провайдера, тариф, безопасный email или отображаемое имя, статус и модельную паузу, если она наблюдается. Отчёт MUST NOT включать ключи, сырые токены, поле `account` или сырые ответы провайдера. Длинный снимок SHALL разделяться на читаемые пронумерованные части без потери окон, с повтором идентификации аккаунта в продолжении карточки.
+#### Scenario: Multiple windows for one account
+- **WHEN** a source returns short-term and weekly quotas with different balances and reset times
+- **THEN** the report shows both windows separately and calculates time to each reset from the snapshot time
 
-#### Scenario: Остаток и сброс в карточке
-- **WHEN** источник возвращает окна с подтверждёнными остатками
-- **THEN** каждое окно показывает процент остатка и пропорциональную полоску, зелёную от 70%, янтарную от 30% и красную ниже 30%
-- **AND** стандартные окна получают фиксированные подписи, остальные окна и группы различаются по порядковым номерам без публикации текста QuotaProvider
-- **AND** подтверждённый 0% явно отличается от «Нет данных»
-- **AND** известный сброс показан абсолютным временем в зоне получателя и интервалом от момента снимка
+#### Scenario: Unavailable quota source
+- **WHEN** one account's source fails to return a fresh remaining percentage or reset time
+- **THEN** the report marks missing values as unavailable and never substitutes zero or a stale value
+- **AND** available data for other accounts remains in the report
 
-#### Scenario: Подтверждён только срок подписки
-- **WHEN** credentials Codex возвращает проецированный `chatgpt_subscription_active_until`
-- **THEN** дата подписана «Подписка активна до», а не как дата списания
-- **AND** если подтверждённых дат нет, следующая оплата отображается как «Нет данных»
+#### Scenario: No accounts or failed read
+- **WHEN** CLIProxyAPI returns an empty list or the plugin cannot read it
+- **THEN** the message distinguishes an empty list from a data retrieval failure
 
-#### Scenario: Telegram и Rocket.Chat получают изображение
-- **WHEN** наступает время отправки настроенному получателю
-- **THEN** в его чате появляется изображение с подписью
-- **AND** отправка не требует публичной ссылки на изображение
+### Requirement: Image and caption
 
-#### Scenario: Ошибка отдельного канала
-- **WHEN** один назначенный чат не принимает изображение
-- **THEN** ошибка этого получателя не мешает другому назначенному чату получить сводку
-- **AND** результат фиксируется без токенов, секретных адресов и сырых ответов
+The plugin SHALL send the scheduled chat a PNG containing account cards and a short text caption. Each card SHALL show the provider, plan, safe email address or display name, status and any observed model pause. Reports MUST NOT contain keys, raw tokens, the `account` field or raw provider responses. The plugin SHALL split long snapshots into readable numbered parts, keep every window and repeat account identification on continued cards.
 
-### Requirement: Запуск по ближайшему расписанию
-Планировщик SHALL выполнять актуальное сохранённое расписание без ручного запуска. Он MUST NOT параллельно запускать две сводки одного получателя или воспроизводить пропущенные отправки после простоя.
+#### Scenario: Remaining quota and reset on a card
+- **WHEN** a source returns windows with confirmed remaining quotas
+- **THEN** each window shows the percentage and a proportional bar in green at 70% or more, amber from 30% to below 70%, and red below 30%
+- **AND** standard windows use fixed labels and other windows and groups use ordinal numbers to avoid exposing QuotaProvider text
+- **AND** the card clearly distinguishes a confirmed 0% from missing data
+- **AND** each known reset appears as an absolute time in the recipient's time zone and as an interval from the snapshot time
 
-#### Scenario: Обновление расписания во время работы
-- **WHEN** администратор меняет валидное расписание для чата
-- **THEN** следующие запуски рассчитываются по новой строке без перезапуска CLIProxyAPI
+#### Scenario: Only subscription validity is confirmed
+- **WHEN** Codex credentials expose the projected `chatgpt_subscription_active_until` field
+- **THEN** the card labels the date as the end of subscription validity and makes no claim about the billing date
+- **AND** when no dates are confirmed, the next payment date appears as unavailable
 
-#### Scenario: Перезапуск после простоя
-- **WHEN** плагин возобновляет работу после пропуска одного или нескольких сроков
-- **THEN** первая следующая отправка происходит по ближайшему будущему сроку
+#### Scenario: Telegram and Rocket.Chat receive images
+- **WHEN** a configured recipient's schedule becomes due
+- **THEN** an image and caption appear in the chat
+- **AND** delivery requires no public image URL
+
+#### Scenario: One channel fails
+- **WHEN** one scheduled chat rejects the image
+- **THEN** other scheduled chats can still receive the report
+- **AND** the recorded result excludes tokens, secret addresses and raw responses
+
+### Requirement: Next scheduled run
+
+The scheduler SHALL apply the current saved schedule automatically. It MUST NOT run two reports concurrently for one recipient or replay missed deliveries after downtime.
+
+#### Scenario: Updating a live schedule
+- **WHEN** the administrator changes a chat's schedule to another valid expression
+- **THEN** the scheduler calculates future runs from the new expression without restarting CLIProxyAPI
+
+#### Scenario: Restart after downtime
+- **WHEN** the plugin resumes after missing one or more scheduled runs
+- **THEN** the first delivery occurs at the next future scheduled time

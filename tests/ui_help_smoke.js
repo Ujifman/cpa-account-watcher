@@ -1,10 +1,9 @@
-// Вставить как последний script в локальную копию ui.html.
-// Запустить в узком окне браузера. Результат — body[data-ui-help-test="passed"].
+// Injected into a temporary local copy by ui_smoke.js.
 (async () => {
  const assert = (ok, message) => { if (!ok) throw new Error(message); };
  const $ = id => document.getElementById(id);
  const visible = element => element.getClientRects().length > 0;
- // Проверяем задержку без трёхсекундной паузы на каждом элементе.
+ // Simulate the timer for repeated checks after verifying one real delay.
  function delayedHelp(start, cancel) {
   const {setTimeout, clearTimeout} = window;
   const pending = new Map();
@@ -83,6 +82,38 @@
  const tick = () => new Promise(resolve => setTimeout(resolve,0));
 
  await loginReady;
+ const picker = $('language');
+ function choose(code) {
+  picker.value = code;
+  picker.dispatchEvent(new Event('change'));
+ }
+ const languages = ['en','zh-CN','zh-TW','ko','tr','vi','ru'];
+ assert(picker.options.length === languages.length + 1, 'Unexpected language options');
+ const keys = Object.keys(translations.en);
+ for (const lang of languages) {
+  choose(lang);
+  const dict = translations[lang];
+  assert(document.documentElement.lang === lang && $('connection').querySelector('h2').textContent === dict.connection, lang);
+  assert(keys.every(k => dict[k]?.trim()) && Object.keys(dict).length === keys.length, 'Incomplete catalog ' + lang);
+  assert($('key').getAttribute('aria-description') === dict.keyHelp, 'Wrong tooltip ' + lang);
+  assert($('report-row').content.querySelector('[data-report="cron"]').getAttribute('aria-description') === dict.cronHelp,
+    'Wrong template language ' + lang);
+  assert(localStorage.getItem('cpa-account-watcher-language') === lang, 'Selection was not saved');
+  assert(apiMessage('получатель 3: неверное выражение cron') === dict.recipient + ' 3: ' + dict.fixCron,
+    'Lost recipient number in API error ' + lang);
+  assert(apiMessage('получатель вернул HTTP 400') === 'HTTP 400',
+    'Lost status code in API error ' + lang);
+ }
+ localStorage.setItem('cli-proxy-language', JSON.stringify({state:{language:'zh-TW'}}));
+ choose('');
+ assert(document.documentElement.lang === 'zh-TW', 'Auto did not use CPA');
+ localStorage.setItem('cli-proxy-language', 'ru');
+ window.dispatchEvent(new StorageEvent('storage', {key:'cli-proxy-language'}));
+ assert(document.documentElement.lang === 'ru', 'Auto did not follow CPA');
+ $('key').dispatchEvent(new PointerEvent('pointerover', {bubbles:true, pointerType:'mouse'}));
+ await new Promise(resolve => setTimeout(resolve, 3100));
+ assert($('tip') && !$('tip').hidden && $('tip').textContent === translations.ru.keyHelp, 'Delayed tooltip missing');
+ escape();
  checkVisibleControls();
  assert(!$('remember').checked, 'Запоминание включено без согласия');
  if (!$('remember-option').hidden) {
@@ -154,6 +185,10 @@
  }
  value('data-report','name','Сводка');
  value('data-report','cron','0 9 * * 1-5');
+ choose('ko');
+ assert($('editor-fields').querySelector('[data-report="name"]').value === 'Сводка' &&
+  $('editor-title').textContent === translations.ko.chatSettings, 'Switching lost the report draft');
+ choose('ru');
  $('editor-form').requestSubmit();
  await tick();
  $('alerts-tab').click();
@@ -182,6 +217,11 @@
  assert(requests.length === count, 'Открытие справки отправило запрос или форму');
  assert($('report-recipients').children.length === 1 && $('recipients').children.length === 1, 'Справка удалила получателя');
  const chat = selector => $('report-recipients').querySelector(selector);
+ choose('vi');
+ assert(chat('.test').dataset.help === translations.vi.saveFirst &&
+  chat('.test').getAttribute('aria-label').includes('Сводка') &&
+  $('reports-result').textContent === translations.vi.dirty, 'Dynamic labels were not updated');
+ choose('ru');
  assert(chat('.test').disabled && chat('.chat-enabled').checked, 'Неверное состояние нового чата');
  await $('reports-form').onsubmit({preventDefault(){}});
  const savedReports = requests.at(-1).body;

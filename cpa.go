@@ -366,11 +366,11 @@ func (d reportQuotaData) hasCurrentQuota() bool {
 func reportWindowAlias(window string) string {
 	switch strings.ToLower(window) {
 	case "5h":
-		return "Лимит на 5 часов"
+		return messageText("fiveHours")
 	case "daily", "24h":
-		return "Суточный лимит"
+		return messageText("daily")
 	case "weekly", "7d":
-		return "Недельный лимит"
+		return messageText("weekly")
 	default:
 		return ""
 	}
@@ -456,15 +456,15 @@ func (c *cpaClient) readQuotas(ctx context.Context, a observedAccount, forReport
 				alias := reportWindowAlias(window)
 				switch {
 				case alias == "":
-					name = fmt.Sprintf("Окно %d", i+1)
+					name = fmt.Sprintf(messageText("window"), i+1)
 				case seen[alias]:
-					name = fmt.Sprintf("%s · окно %d", alias, i+1)
+					name = fmt.Sprintf(messageText("aliasWindow"), alias, i+1)
 				default:
 					name = alias
 					seen[alias] = true
 				}
 				if len(response.Groups) > 1 {
-					name = fmt.Sprintf("Группа %d / %s", g+1, name)
+					name = fmt.Sprintf(messageText("group"), g+1, name)
 				}
 			} else {
 				name = strings.TrimSpace(bucket.Description)

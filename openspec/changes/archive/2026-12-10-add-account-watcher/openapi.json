@@ -3,7 +3,7 @@
   "info": {
     "title": "Account Watcher — Management API",
     "version": "0.1.0",
-    "description": "Проект HTTP-интерфейса плагина CLIProxyAPI. Поведенческие требования находятся в OpenSpec."
+    "description": "Draft HTTP interface for the CLIProxyAPI plugin. OpenSpec defines behavioral requirements."
   },
   "servers": [
     {
@@ -19,10 +19,10 @@
     "/plugins/account-watcher/settings": {
       "get": {
         "operationId": "getAccountWatcherSettings",
-        "summary": "Прочитать настройки без секретов",
+        "summary": "Read settings without secrets",
         "responses": {
           "200": {
-            "description": "Текущие настройки.",
+            "description": "Current settings.",
             "content": {
               "application/json": {
                 "schema": {
@@ -32,7 +32,7 @@
             }
           },
           "401": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -42,7 +42,7 @@
             }
           },
           "403": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52,7 +52,7 @@
             }
           },
           "503": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -65,8 +65,8 @@
       },
       "put": {
         "operationId": "replaceAccountWatcherSettings",
-        "summary": "Сохранить набор правил и получателей",
-        "description": "Для существующего получателя того же типа отсутствующий секрет сохраняется. Новый получатель или смена типа требуют новых обязательных параметров. Отсутствие получателя в списке удаляет его. Идентификаторы получателей уникальны. При смене адреса JSON-вебхука с сохранёнными заголовками передайте новые заголовки или пустой объект для их очистки.",
+        "summary": "Save rules and recipients",
+        "description": "Omitting a secret retains it for an existing recipient of the same type. Supply all required parameters for new recipients and type changes. Omitting a recipient removes it. Recipient identifiers must be unique. When changing a JSON webhook address with saved headers, supply new headers or an empty object to clear them.",
         "requestBody": {
           "required": true,
           "content": {
@@ -79,7 +79,7 @@
         },
         "responses": {
           "200": {
-            "description": "Настройки сохранены и применены.",
+            "description": "Settings saved and applied.",
             "content": {
               "application/json": {
                 "schema": {
@@ -89,7 +89,7 @@
             }
           },
           "400": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -99,7 +99,7 @@
             }
           },
           "401": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -109,7 +109,7 @@
             }
           },
           "403": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -119,7 +119,7 @@
             }
           },
           "500": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -129,7 +129,7 @@
             }
           },
           "503": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -144,7 +144,7 @@
     "/plugins/account-watcher/test-connection": {
       "post": {
         "operationId": "testAccountWatcherConnection",
-        "summary": "Проверить одного сохранённого получателя и список аккаунтов",
+        "summary": "Test one saved recipient and retrieve the account list",
         "requestBody": {
           "required": true,
           "content": {
@@ -167,7 +167,7 @@
         },
         "responses": {
           "200": {
-            "description": "Тест выполнен. Результаты чтения и доставки независимы, даже если одна из операций не удалась.",
+            "description": "Test complete. Retrieval and delivery results remain independent even if one operation fails.",
             "content": {
               "application/json": {
                 "schema": {
@@ -177,7 +177,7 @@
             }
           },
           "400": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -187,7 +187,7 @@
             }
           },
           "401": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -197,7 +197,7 @@
             }
           },
           "403": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -207,7 +207,7 @@
             }
           },
           "404": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {
@@ -217,7 +217,7 @@
             }
           },
           "503": {
-            "description": "Безопасное описание ошибки без секретов.",
+            "description": "Safe error details without secrets.",
             "content": {
               "application/json": {
                 "schema": {

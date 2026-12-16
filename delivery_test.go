@@ -111,7 +111,7 @@ func TestDeliveryValidate(t *testing.T) {
 			t.Errorf("expected a safe validation error, got %v", err)
 		}
 	}
-	w := webhook{Name: "Rocket.Chat", Type: "rocketchat", URL: "https://192.168.10.2:8443/hook/token"}
+	w := webhook{Name: "Rocket.Chat", Type: "rocketchat", URL: "https://192.0.2.2:8443/hook/token"}
 	if err := w.validate(); err != nil {
 		t.Fatal(err)
 	}

@@ -2,52 +2,55 @@
 
 ## Purpose
 
-Позволяет администратору настроить мониторинг и отправлять уведомления в несколько систем, а также проверить канал и видимость аккаунтов прямо из CLIProxyAPI.
+Administrators can configure monitoring, send notifications to multiple systems and check both delivery and account visibility from CLIProxyAPI.
 
 ## Requirements
 
-### Requirement: Настройки в Management Center
-Плагин SHALL предоставить защищённую страницу для настройки числа ошибок, длительности окна, порогов квоты и списка вебхуков. Валидные настройки SHALL сохраняться и применяться без ручного редактирования файлов. Некорректное сохранение SHALL оставлять предыдущую конфигурацию действующей.
+### Requirement: Management Center settings
 
-#### Scenario: Правка правил
-- **WHEN** администратор сохраняет новый положительный целочисленный порог ошибок и положительную длительность окна
-- **THEN** правила применяются с новыми значениями и остаются после перезапуска
+The plugin SHALL provide a protected settings page for the failure count, window duration, quota thresholds and webhook list. It SHALL save and apply valid settings without requiring manual file edits. Invalid submissions SHALL leave the previous configuration active.
 
-#### Scenario: Список получателей
-- **WHEN** администратор добавляет, редактирует или удаляет получателя
-- **THEN** он может сохранить его название, тип доставки, адрес и параметры, нужные этому типу
-- **AND** значения секретов действующих получателей не возвращаются в открытом виде в интерфейсе плагина
+#### Scenario: Editing rules
+- **WHEN** the administrator saves a new positive integer failure threshold and a positive window duration
+- **THEN** the new rules take effect and survive a restart
 
-### Requirement: Доставка на несколько вебхуков
-Плагин SHALL независимо отправлять каждое рабочее уведомление на все настроенные вебхуки по HTTPS. SHALL поддерживаться универсальный JSON POST, отправка через Telegram Bot API и входящий webhook Rocket.Chat. Сообщение SHALL содержать тип события, отображаемое имя аккаунта и сведения о сработавшем правиле.
+#### Scenario: Recipient list
+- **WHEN** the administrator adds, edits or removes a recipient
+- **THEN** the administrator can save the updated list with each recipient's name, delivery type, address and type-specific parameters
+- **AND** the plugin never returns existing recipients' secrets to the interface in plain text
 
-#### Scenario: Telegram и Rocket.Chat одновременно
-- **WHEN** настроены получатели Telegram и Rocket.Chat
-- **THEN** Telegram получает сообщение в выбранный чат, а Rocket.Chat получает сообщение через свою входящую интеграцию
+### Requirement: Delivery to multiple webhooks
 
-#### Scenario: Недоступен один получатель
-- **WHEN** при отправке события один из получателей возвращает ошибку, а другой принимает запрос
-- **THEN** ошибка первого не мешает доставке второму
-- **AND** не записываются URL с токенами, токены, заголовки авторизации или необработанные ответы получателей
+The plugin SHALL deliver each live alert independently to all configured webhooks over HTTPS. It SHALL support generic JSON POST requests, Telegram Bot API messages and Rocket.Chat incoming webhooks. Each message SHALL include the event type, account display name and details of the rule that triggered the alert.
 
-#### Scenario: Универсальный получатель
-- **WHEN** настроен получатель типа JSON
-- **THEN** он получает структурированное событие с текстом для человека и временем наблюдения
+#### Scenario: Telegram and Rocket.Chat together
+- **WHEN** the administrator configures Telegram and Rocket.Chat recipients
+- **THEN** Telegram receives a message in the selected chat and Rocket.Chat receives one through its incoming integration
+
+#### Scenario: One recipient is unavailable
+- **WHEN** one recipient returns an error while another accepts the event
+- **THEN** the first failure does not interrupt delivery to the second recipient
+- **AND** the plugin logs no tokens, URLs containing tokens, authorization headers or raw recipient responses
+
+#### Scenario: Generic recipient
+- **WHEN** the administrator configures a JSON recipient
+- **THEN** it receives a structured event with human-readable text and the observation time
 
 ### Requirement: Test Connection
-Плагин SHALL дать администратору кнопку Test Connection для выбранного получателя. Тест SHALL прочитать актуальный список доступных плагину upstream-аккаунтов и отправить явно помеченное тестовое сообщение с их отображаемыми именами. Тест SHALL показать отдельно результат чтения аккаунтов и принятия запроса получателем, не меняя состояние рабочих уведомлений.
 
-#### Scenario: В источнике есть аккаунты
-- **WHEN** администратор нажимает Test Connection для Telegram
-- **THEN** сообщение с именами увиденных аккаунтов отправляется только выбранному Telegram-получателю
-- **AND** интерфейс показывает, был ли запрос принят, а появление сообщения администратор проверяет в чате
+The plugin SHALL provide a Test Connection button for a selected recipient. The test SHALL read the current upstream accounts visible to the plugin and send a clearly marked test message listing their display names. It SHALL report account retrieval and request acceptance separately and leave live alert state unchanged.
 
-#### Scenario: Аккаунтов нет или источник недоступен
-- **WHEN** источник вернул пустой список или произошла ошибка чтения
-- **THEN** тестовое сообщение различает «аккаунты не найдены» и «список аккаунтов не удалось прочитать»
-- **AND** результат отправки показывается отдельно
+#### Scenario: The source has accounts
+- **WHEN** the administrator clicks Test Connection for Telegram
+- **THEN** only the selected Telegram recipient receives a message listing the observed account names
+- **AND** the interface reports whether Telegram accepted the request and the administrator can verify delivery in the chat
 
-#### Scenario: Ошибка получателя
-- **WHEN** получатель не отвечает, возвращает HTTP-ошибку или сообщает об отказе в своём ответе
-- **THEN** интерфейс показывает безопасную причину сбоя без URL с секретами
-- **AND** не сообщает, что сообщение принято
+#### Scenario: Empty or unavailable source
+- **WHEN** the source returns an empty list or the plugin cannot read it
+- **THEN** the test message distinguishes an empty list from a read failure
+- **AND** the interface shows the delivery result separately
+
+#### Scenario: Recipient error
+- **WHEN** the recipient times out, returns an HTTP error or reports rejection in the response body
+- **THEN** the interface explains the failure without revealing secret URLs
+- **AND** it does not report that the recipient accepted the message

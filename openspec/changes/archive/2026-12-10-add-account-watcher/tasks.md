@@ -1,23 +1,23 @@
 # Tasks
 
-## 1. Каркас и источники CLIProxyAPI
+## 1. CLIProxyAPI plugin foundation and data sources
 
-- [x] 1.1 Зафиксировать поддерживаемый standalone-релиз CPA v8, собрать и загрузить каркас Go/C ABI на Linux. Проверить регистрацию, открытие страницы, остановку и повторную загрузку плагина.
-- [x] 1.2 Реализовать адаптер аккаунтов и фактических пауз. Проверить снимки с несколькими аккаунтами, активной паузой одной модели, истёкшей паузой, пустым и недоступным снимком. Описать настройки доступа к локальному Management API.
-- [x] 1.3 Подключить события исполнения и нормализованные замеры квот. Проверить ошибку на первом аккаунте при успешном fallback, потоковое исполнение, повторы, неизвестную квоту и независимые окна. Зафиксировать подтверждённое покрытие провайдеров и отсутствующие данные.
+- [x] 1.1 Pin a supported standalone CPA v8 release. Build and load a minimal Go/C ABI plugin on Linux. Verify registration, page access, shutdown and reload.
+- [x] 1.2 Implement the account and pause adapter. Test snapshots with multiple accounts, a single active model pause, an expired pause and empty and unavailable snapshots. Document local Management API access settings.
+- [x] 1.3 Connect execution events and normalized quota readings. Test successful fallback after a first-account failure, streaming, retries, unknown quota and independent windows. Document verified provider coverage and missing data.
 
-## 2. Правила и состояние
+## 2. Rules and state
 
-- [x] 2.1 Реализовать порог ошибок по скользящему окну и состояние «хотя бы одна модель на паузе». Тестами с управляемыми часами проверить границы окна, независимость аккаунтов, снятие состояния, повторное срабатывание и отсутствие дублей.
-- [x] 2.2 Реализовать оценку порогов остатка по окнам и проверку диапазона и уникальности порогов. Проверить сочетание 30/20/10%, первое наблюдение, пересечение нескольких порогов, устаревшие данные и сброс окна.
+- [x] 2.1 Implement the sliding failure threshold and detection of at least one paused model. Test window boundaries, account isolation, recovery, repeated threshold crossings and duplicate suppression using a controlled clock.
+- [x] 2.2 Evaluate remaining quota thresholds per window and validate range and uniqueness. Test 30/20/10% thresholds, the first observation, multiple crossings, stale data and window resets.
 
-## 3. Доставка и управление
+## 3. Delivery and management
 
-- [x] 3.1 Реализовать независимую доставку структурированного JSON и форматов Telegram и Rocket.Chat. Проверить JSON и тела запросов, таймауты, временные отказы, независимость получателей и отсутствие секретов в диагностике на локальных HTTP-заглушках.
-- [x] 3.2 Реализовать защищённые маршруты настроек и Test Connection по `openapi.json`. Проверить сохранение и перечитывание настроек, отсутствие секретов в ответе, отказ без ключа, изоляцию выбранного получателя, пустой, недоступный и длинный список аккаунтов.
-- [x] 3.3 Добавить вкладку Account Watcher в Management Center. Проверить ввод порогов, работу со списком вебхуков, сохранение, раздельные результаты чтения и доставки. Описать настройку и пробный запуск в базовом README.
+- [x] 3.1 Implement independent delivery of structured JSON and Telegram and Rocket.Chat formats. Use local HTTP stubs to verify JSON and request bodies, timeouts, transient failures, recipient isolation and secret-free diagnostics.
+- [x] 3.2 Implement protected settings and Test Connection routes following `openapi.json`. Verify saving and reloading settings, secret-free responses, rejection without a key, selected recipient isolation and empty, unavailable and long account lists.
+- [x] 3.3 Add the Account Watcher tab to Management Center. Verify threshold input, webhook list management, saving and separate retrieval and delivery results. Document setup and a trial run in the basic README.
 
-## 4. Сквозная проверка
+## 4. End-to-end verification
 
-- [x] 4.1 На тестовом CLIProxyAPI с имитацией провайдера и двумя вебхуками проверить полный путь от попытки или изменения состояния до сообщения. Проверить, что сбой одного вебхука не влияет на маршрутизацию и второго получателя.
-- [x] 4.2 Проверить сборку поставляемого плагина, полный набор тестов и соответствие реализации OpenSpec и OpenAPI. Передать результаты, известные границы наблюдения и инструкции установки на согласование.
+- [x] 4.1 Use a CLIProxyAPI test instance with a simulated provider and two webhooks to verify delivery from an attempt or state change to a message. Confirm that one webhook failure leaves routing and the second recipient unaffected.
+- [x] 4.2 Verify the distributable plugin build, full test suite and conformance to OpenSpec and OpenAPI. Submit results, known observation limits and installation instructions for review.

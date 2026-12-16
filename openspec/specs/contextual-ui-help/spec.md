@@ -2,37 +2,52 @@
 
 ## Purpose
 
-Контекстная справка объясняет поля и действия Account Watcher в месте, где администратор их использует.
+Account Watcher explains fields and actions where administrators use them.
 
 ## Requirements
 
-### Requirement: Справка у полей и действий
-Плагин SHALL показывать подсказку при наведении на видимое поле или действие без отдельной кнопки справки на странице подключения и настроек. Справка MUST объяснять назначение, формат или последствия действия. Текст MUST NOT включать сохранённые значения секретов.
+### Requirement: Interface languages
 
-#### Scenario: Разные получатели
-- **WHEN** администратор добавляет получателя или меняет его тип
-- **THEN** подсказки есть у всех видимых полей и кнопок, включая Test Connection и действие удаления
-- **AND** скрытые поля и их подсказки не доступны для фокуса
+The interface MUST support Simplified Chinese (`zh-CN`), Traditional Chinese (`zh-TW`), English (`en`), Russian (`ru`), Vietnamese (`vi`), Korean (`ko`) and Turkish (`tr`).
 
-#### Scenario: Настройка расписания и авторизации
-- **WHEN** администратор открывает подсказку к cron или полю секрета
-- **THEN** подсказка объясняет формат cron или правило сохранения секрета без вывода сохранённого значения
+#### Scenario: Automatic language selection
+- **WHEN** the administrator uses automatic language selection
+- **THEN** the interface follows the CPA language when available and otherwise uses the browser language
+- **AND** English is the fallback when no supported language matches
 
-### Requirement: Справка доступна при наведении и фокусе
-Подсказка SHALL открываться через 3 секунды непрерывного наведения на элемент или фокуса с клавиатуры. Уход указателя, потеря фокуса, клик, прокрутка или нажатие Escape SHALL отменять ожидание и закрывать видимую подсказку. Показ справки MUST NOT менять данные формы, запускать сохранение, удаление или сетевую проверку.
+#### Scenario: Manual selection
+- **WHEN** the administrator selects a supported language
+- **THEN** the interface displays its controls and messages in that language
 
-#### Scenario: Переход на другой элемент
-- **WHEN** администратор переводит указатель на другой элемент до появления подсказки
-- **THEN** первая подсказка не появляется, а для второго элемента отсчёт 3 секунд начинается заново
+### Requirement: Help for fields and actions
 
-#### Scenario: Изменение размера панели во время наведения
-- **WHEN** меняется размер встроенной страницы CPA или обновляется другой список, а указатель остаётся на элементе
-- **THEN** отсчёт продолжается с момента наведения, а уже открытая подсказка остаётся видимой
+The plugin SHALL display a tooltip when a user hovers over a visible field or action on the connection or settings page. Tooltips MUST work without a separate help button, explain the purpose, format or effect of the control and never include saved secret values.
 
-#### Scenario: Просмотр подсказки без сохранения
-- **WHEN** администратор наводит указатель на кнопку сохранения и нажимает Escape
-- **THEN** подсказка закрывается без отправки формы
+#### Scenario: Different recipients
+- **WHEN** the administrator adds a recipient or changes its type
+- **THEN** all visible fields and buttons have tooltips, including Test Connection and Delete
+- **AND** hidden fields and their tooltips cannot receive focus
 
-#### Scenario: Узкий экран
-- **WHEN** администратор наводит указатель на элемент возле края экрана
-- **THEN** текст подсказки помещается по ширине экрана
+#### Scenario: Schedule and authentication settings
+- **WHEN** the administrator opens help for a cron or secret field
+- **THEN** the tooltip explains the cron format or the rules for saving the secret without revealing its saved value
+
+### Requirement: Help on hover and keyboard focus
+
+A tooltip SHALL open after three seconds of uninterrupted hover or keyboard focus. Pointer exit, loss of focus, a click, scrolling or pressing Escape SHALL cancel the timer and close any visible tooltip. Showing help MUST NOT modify form data, save or delete anything, or trigger a network check.
+
+#### Scenario: Moving to another control
+- **WHEN** the administrator moves the pointer to another control before the tooltip appears
+- **THEN** the first tooltip stays hidden and a new three-second timer starts for the second control
+
+#### Scenario: Panel resize during hover
+- **WHEN** the embedded CPA page changes size or another list updates while the pointer stays over the control
+- **THEN** the timer continues from the original hover time and an open tooltip remains visible
+
+#### Scenario: Reading help without saving
+- **WHEN** the administrator hovers over Save and presses Escape
+- **THEN** the tooltip closes without submitting the form
+
+#### Scenario: Narrow screen
+- **WHEN** the administrator hovers over a control near the edge of the screen
+- **THEN** the tooltip text fits within the screen width

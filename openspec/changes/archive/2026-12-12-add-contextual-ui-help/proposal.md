@@ -2,24 +2,24 @@
 
 ## Why
 
-Назначение некоторых полей Account Watcher, например cron или токена Rocket.Chat, и последствия кнопок не всегда видны из названия. Подсказка рядом с элементом позволит настроить плагин, не покидая страницу.
+Some Account Watcher fields, such as cron expressions and Rocket.Chat tokens, need more explanation than a label can provide. The effects of actions can also be unclear. A nearby tooltip lets administrators configure the plugin without leaving the page.
 
 ## What Changes
 
-- Добавить компактные значки «?» к полям и кнопкам подключения, правил, вебхуков и плановых сводок.
-- Пояснить назначение, формат и последствия действия, включая особенности сохранения секретов и тестовую отправку.
-- Показывать подсказки при наведении, фокусе или нажатии и закрывать их без изменения формы.
+- Add small question mark icons to fields and actions for connections, rules, webhooks and scheduled reports.
+- Explain the purpose, format and effects of each control, including how to save secrets and send test messages.
+- Show tooltips on hover, focus or activation and dismiss them without changing the form.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `contextual-ui-help` — контекстная справка для настроек Account Watcher.
+- `contextual-ui-help` provides contextual help for Account Watcher settings.
 
 ### Modified Capabilities
 
-Нет. Существующее поведение подключения, алертов и сводок не меняется.
+None. Connection, alert and reporting behavior remains unchanged.
 
 ## Impact
 
-Меняется встроенный интерфейс плагина и добавляется браузерная проверка. API, конфигурация и зависимости не меняются.
+The change updates the embedded plugin interface and adds a browser test. The API, configuration and dependencies stay unchanged.

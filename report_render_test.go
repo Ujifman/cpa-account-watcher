@@ -152,7 +152,7 @@ func TestReportQuotaBarsAndLocalReset(t *testing.T) {
 		}
 	}
 	row := layoutReportWindow(at, reportWindow{Name: "Сутки"}, zone, face)
-	if row.value != noReportData || row.tone != reportGray || row.fill != 0 || row.reset != "Сброс · Нет данных" {
+	if row.value != messageText("noData") || row.tone != reportGray || row.fill != 0 || row.reset != "Сброс · Нет данных" {
 		t.Errorf("unknown quota: %+v", row)
 	}
 	if got := reportUntilReset(at, at.Add(30*time.Second)); got != "<1 мин" {
@@ -180,7 +180,7 @@ func TestReportBarPixelsAndSubscription(t *testing.T) {
 	if _, value := reportBilling(*a, zone); value != "3 января 2027" {
 		t.Errorf("date-only subscription shifted: %s", value)
 	}
-	if title, value := reportBilling(reportAccount{}, zone); title != "Следующая оплата" || value != noReportData {
+	if title, value := reportBilling(reportAccount{}, zone); title != "Следующая оплата" || value != messageText("noData") {
 		t.Errorf("missing subscription: %s %s", title, value)
 	}
 	pages, err := renderReport(context.Background(), s, zone)

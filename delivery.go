@@ -258,10 +258,10 @@ func parseDeliveryRetryAfter(header string) time.Duration {
 }
 
 func (d *delivery) test(ctx context.Context, w webhook, lines []string) (status, message string) {
-	const prefix = "Тест Account Watcher\n"
+	prefix := messageText("test") + "\n"
 	text := strings.Join(lines, "\n")
 	if strings.TrimSpace(text) == "" {
-		text = "Аккаунты не найдены."
+		text = messageText("empty") + "."
 	}
 	limit := 0
 	switch w.Type {

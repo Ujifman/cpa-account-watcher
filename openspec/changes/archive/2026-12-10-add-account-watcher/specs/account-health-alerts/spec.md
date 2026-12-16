@@ -2,43 +2,46 @@
 
 ## Purpose
 
-Помогает администратору заметить деградацию отдельного upstream-аккаунта, даже когда CLIProxyAPI успешно переключает трафик на другие аккаунты.
+Administrators can detect a failing upstream account even when CLIProxyAPI successfully routes traffic to other accounts.
 
 ## ADDED Requirements
 
-### Requirement: Порог ошибок аккаунта
-Плагин SHALL считать наблюдаемые неуспешные попытки, выполненные конкретным upstream-аккаунтом, в скользящем окне настраиваемой длительности. При переходе от числа ошибок меньше порога к числу ошибок не меньше порога плагин SHALL создать событие с именем аккаунта, числом ошибок, порогом и длительностью окна.
+### Requirement: Account failure threshold
 
-#### Scenario: Ошибки аккаунта достигают порога
-- **GIVEN** порог 5 ошибок в течение 10 минут
-- **WHEN** у одного аккаунта фиксируется пятая ошибка в текущем окне
-- **THEN** для этого аккаунта создаётся уведомление независимо от числа ошибок других аккаунтов
+The plugin SHALL count observed failed attempts per upstream account over a configurable sliding window. When the count rises from below the threshold to or above it, the plugin SHALL emit an event with the account name, failure count, threshold and window duration.
 
-#### Scenario: Успешный fallback
-- **WHEN** попытка через один аккаунт завершилась ошибкой, а следующий аккаунт успешно обработал запрос
-- **THEN** ошибка засчитывается первому аккаунту, если CLIProxyAPI предоставил событие этой попытки, и не засчитывается второму
+#### Scenario: An account reaches the threshold
+- **GIVEN** a threshold of five failures in ten minutes
+- **WHEN** one account records its fifth failure within the current window
+- **THEN** the plugin creates an alert for that account regardless of other accounts' failure counts
 
-#### Scenario: Ошибка без upstream-аккаунта
-- **WHEN** запрос отклонён до обращения к провайдеру, ошибка относится только к самому запросу или её нельзя связать с аккаунтом
-- **THEN** ошибка не увеличивает счётчик ни одного аккаунта
+#### Scenario: Successful fallback
+- **WHEN** one account fails and another account handles the request successfully
+- **THEN** the plugin counts the failure against the first account if CLIProxyAPI reports that attempt
+- **AND** the second account receives no failure
 
-#### Scenario: Ошибки продолжаются после уведомления
-- **WHEN** число ошибок остаётся на пороге или выше
-- **THEN** новые ошибки не создают повторное уведомление
-- **AND** новый переход через порог после выхода старых ошибок из окна создаёт новое уведомление
+#### Scenario: Failure unrelated to an upstream account
+- **WHEN** a request fails before reaching the provider, the failure concerns only the request, or the plugin cannot attribute it to an account
+- **THEN** no account's failure count increases
 
-### Requirement: Частичный стоп моделей
-Плагин SHALL уведомлять об активной паузе хотя бы одной модели по данным CLIProxyAPI, даже если аккаунт продолжает обслуживать другие модели. Имена моделей в уведомлении не требуются. Плагин SHALL повторно уведомить только после того, как пауз не осталось и возникла новая.
+#### Scenario: Failures continue after an alert
+- **WHEN** the count remains at or above the threshold
+- **THEN** additional failures produce no duplicate alert
+- **AND** once older failures expire and the count drops below the threshold, the next upward crossing triggers a new alert
 
-#### Scenario: Одна модель на паузе
-- **WHEN** при чтении состояния аккаунта обнаружена первая активная пауза модели
-- **THEN** создаётся уведомление о частичной недоступности с именем аккаунта
-- **AND** переход других моделей на паузу в рамках того же состояния не создаёт дубликатов
+### Requirement: Partial model availability
 
-#### Scenario: Состояние неизвестно
-- **WHEN** CLIProxyAPI не отдаёт данные о паузах или очередное чтение завершилось ошибкой
-- **THEN** плагин не считает аккаунт восстановившимся и не сбрасывает состояние уведомления
+The plugin SHALL alert when CLIProxyAPI reports an active pause for at least one model, even if the account still serves other models. The alert need not list model names. The plugin SHALL alert again only when all pauses have ended and a new pause begins.
 
-#### Scenario: Пауза уже закончилась
-- **WHEN** CLIProxyAPI отдаёт историческую запись паузы, срок которой закончился
-- **THEN** запись не считается активной паузой
+#### Scenario: One model pauses
+- **WHEN** an account check detects the first active model pause
+- **THEN** the plugin creates a partial availability alert with the account name
+- **AND** additional pauses during the same period produce no duplicates
+
+#### Scenario: Unknown state
+- **WHEN** CLIProxyAPI omits pause data or a state check fails
+- **THEN** the plugin preserves the alert state and records no recovery
+
+#### Scenario: Expired pause
+- **WHEN** CLIProxyAPI returns a historical pause whose end time has passed
+- **THEN** the plugin ignores it when checking for active pauses

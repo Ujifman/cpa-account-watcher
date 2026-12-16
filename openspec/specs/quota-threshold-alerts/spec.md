@@ -2,38 +2,40 @@
 
 ## Purpose
 
-Предупреждает об исчерпании доступных квот upstream-аккаунта заблаговременно и учитывает независимые окна квот провайдера.
+Administrators receive advance warning as an upstream account runs out of quota. The plugin tracks each provider quota window separately.
 
 ## Requirements
 
-### Requirement: Настраиваемые пороги остатка
-Плагин SHALL принимать от 0 до 10 различных целочисленных порогов от 0 до 100 процентов оставшейся квоты. Ноль порогов отключает уведомления о квотах. Порог 0% означает исчерпание.
+### Requirement: Configurable remaining quota thresholds
 
-#### Scenario: Несколько порогов в произвольном порядке
-- **WHEN** администратор сохраняет значения 20, 10 и 30
-- **THEN** все три порога сохраняются и применяются независимо от порядка ввода
+The plugin SHALL accept up to ten distinct integer percentages from 0 to 100 inclusive. An empty list disables quota alerts. A threshold of 0% signals exhaustion.
 
-#### Scenario: Некорректные пороги
-- **WHEN** администратор вводит 11 порогов, дубликат или значение за пределами диапазона
-- **THEN** настройки не сохраняются и интерфейс показывает ошибку
+#### Scenario: Multiple thresholds in any order
+- **WHEN** the administrator saves 20, 10 and 30
+- **THEN** the plugin stores and applies all three thresholds regardless of input order
 
-### Requirement: Уведомления по окнам квоты
-Плагин SHALL оценивать свежий известный остаток отдельно для каждого аккаунта и окна квоты. Он SHALL сообщать об установленных порогах, пересечённых сверху вниз, не повторяя их, пока остаток не поднимется выше соответствующего порога или не начнётся новый цикл квоты.
+#### Scenario: Invalid thresholds
+- **WHEN** the administrator submits eleven thresholds, a duplicate or an out-of-range value
+- **THEN** the interface displays an error and the settings remain unchanged
 
-#### Scenario: Пересечение нескольких порогов
-- **GIVEN** пороги 30%, 20% и 10%
-- **WHEN** остаток одного окна меняется с 35% на 8%
-- **THEN** создаётся одно уведомление с именем аккаунта, окном, текущим остатком и всеми тремя пересечёнными порогами
-- **AND** другое окно того же аккаунта оценивается независимо
+### Requirement: Alerts per quota window
 
-#### Scenario: Первое чтение в уже низком остатке
-- **WHEN** после подключения мониторинга плагин впервые получает достоверный остаток 8%
-- **THEN** первый замер становится базой для сравнения без ретроспективных уведомлений
+The plugin SHALL evaluate fresh, known remaining percentages separately for each account and quota window. It SHALL alert on downward crossings of configured thresholds. Each threshold remains suppressed until the remaining percentage rises above it or a new quota cycle starts.
 
-#### Scenario: Неизвестный или устаревший остаток
-- **WHEN** у окна нет свежего достоверного значения процента
-- **THEN** оно не считается исчерпанным и плагин не генерирует уведомление или ложное восстановление
+#### Scenario: Multiple thresholds crossed at once
+- **GIVEN** thresholds of 30%, 20% and 10%
+- **WHEN** the remaining quota for one window falls from 35% to 8%
+- **THEN** a single alert includes the account name, window, current percentage and all three crossed thresholds
+- **AND** the plugin evaluates other windows for the same account independently
 
-#### Scenario: Новый цикл квоты
-- **WHEN** источник подтверждает начало нового цикла с доступным остатком выше порога
-- **THEN** следующий переход ниже этого порога снова создаёт уведомление
+#### Scenario: Low initial reading
+- **WHEN** the first reliable reading after monitoring starts is 8%
+- **THEN** the plugin uses that reading as the baseline and sends no retrospective alerts
+
+#### Scenario: Unknown or stale reading
+- **WHEN** a window has no fresh, reliable percentage
+- **THEN** the plugin records neither exhaustion nor recovery and emits no alert
+
+#### Scenario: New quota cycle
+- **WHEN** the source confirms a new cycle with remaining quota above a threshold
+- **THEN** the next downward crossing of that threshold triggers another alert

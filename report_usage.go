@@ -109,9 +109,9 @@ func (c *cpaClient) codexReportQuotas(ctx context.Context, a observedAccount) (r
 			case w.Duration == 7*86400:
 				label = reportWindowAlias("weekly")
 			case w.Duration >= 28*86400 && w.Duration <= 31*86400:
-				label = "Месячный лимит"
+				label = messageText("monthly")
 			default:
-				label = fmt.Sprintf("Окно %d", i+1)
+				label = fmt.Sprintf(messageText("window"), i+1)
 			}
 			var reset time.Time
 			if w.Reset > 0 {
@@ -123,9 +123,9 @@ func (c *cpaClient) codexReportQuotas(ctx context.Context, a observedAccount) (r
 		}
 	}
 	appendLimits("", usage.Primary)
-	appendLimits("Ревью / ", usage.Review)
+	appendLimits(messageText("review"), usage.Review)
 	for i, group := range usage.Additional {
-		appendLimits(fmt.Sprintf("Доп. группа %d / ", i+1), group.Limits)
+		appendLimits(fmt.Sprintf(messageText("extra"), i+1), group.Limits)
 	}
 	return data, nil
 }
@@ -140,10 +140,10 @@ func (c *cpaClient) claudeReportQuotas(ctx context.Context, a observedAccount) (
 	for _, spec := range []struct{ field, label string }{
 		{"five_hour", reportWindowAlias("5h")},
 		{"seven_day", reportWindowAlias("weekly")},
-		{"seven_day_opus", "Opus / Недельный лимит"},
-		{"seven_day_sonnet", "Sonnet / Недельный лимит"},
-		{"seven_day_oauth_apps", "OAuth / Недельный лимит"},
-		{"seven_day_cowork", "Cowork / Недельный лимит"},
+		{"seven_day_opus", "Opus / " + messageText("weekly")},
+		{"seven_day_sonnet", "Sonnet / " + messageText("weekly")},
+		{"seven_day_oauth_apps", "OAuth / " + messageText("weekly")},
+		{"seven_day_cowork", "Cowork / " + messageText("weekly")},
 	} {
 		var w *struct {
 			Used  json.RawMessage `json:"utilization"`

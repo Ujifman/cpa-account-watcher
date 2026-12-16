@@ -1,10 +1,10 @@
 # Tasks
 
-## 1. Контекстная справка
+## 1. Contextual help
 
-- [x] 1.1 Добавить подсказки у всех полей и действий, включая оба шаблона получателей. Браузерным тестом проверить покрытие видимых элементов, скрытые поля и отсутствие сетевого запроса при открытии справки.
-- [x] 1.2 Добавить открытие мышью, клавиатурой и касанием, закрытие без изменения формы и размещение у края экрана. Браузерным тестом проверить наведение на текст, Escape, повторное нажатие, фокус и границы узкого экрана.
+- [x] 1.1 Add tooltips to all fields and actions, including both recipient templates. Use a browser test to check coverage of visible controls, hidden fields and the absence of network requests when help opens.
+- [x] 1.2 Support mouse, keyboard and touch activation, dismissal without changing the form and positioning near screen edges. Test hovering over text, Escape, repeated taps, focus and narrow screen boundaries in a browser.
 
-## 2. Совместимость
+## 2. Compatibility
 
-- [x] 2.1 Прогнать штатные Go-проверки, сборку и сквозной тест плагина в CLIProxyAPI с локальными заглушками. Строго проверить OpenSpec.
+- [x] 2.1 Run standard Go checks, build the plugin and run its end-to-end CLIProxyAPI test with local stubs. Run strict OpenSpec validation.

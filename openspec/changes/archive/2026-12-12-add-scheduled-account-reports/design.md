@@ -2,40 +2,40 @@
 
 ## Context
 
-В первой версии Account Watcher получает список аккаунтов через Management API и читает нормализованные квоты через QuotaProvider. Текущий `pollQuotas` зависит от порогов алертов и обновляет их состояние. Транспорты алертов отправляют текст или JSON, а не файлы.
+The first version of Account Watcher gets accounts through the Management API and reads normalized quotas through QuotaProvider. The current `pollQuotas` depends on alert thresholds and updates alert state. Alert transports support text and JSON only.
 
 ## Goals / Non-Goals
 
-**Goals:** Сформировать читаемый снимок с актуальными данными прямо в плагине, доставлять его независимо от алертов и защитить настройки получателей.
+**Goals** Generate a readable snapshot with current data in the plugin, deliver it independently of alerts and protect recipient settings.
 
-**Non-Goals:** Снимать буквально страницу CPA браузером, размещать изображения по публичному URL, повторять отправки за прошедшие сроки, добавлять поддержку Home или менять маршрутизацию и квоты CPA.
+**Non-Goals** Capturing the CPA page in a browser, publishing images at public URLs, replaying missed deliveries, adding Home support or changing CPA routing and quotas.
 
 ## Decisions
 
-1. **Отдельные настройки.** Новый раздел Management Center и защищённые GET/PUT-маршруты сводок. Конфигурация сохраняется атомарно в отдельном файле с ограниченным доступом и не меняет формат прежних настроек. Секреты доступны только серверу и не возвращаются браузеру. При смене сервера Rocket.Chat не переносить старый токен на новый адрес автоматически.
-2. **Cron и жизненный цикл.** Один получатель — одно пятикомпонентное cron-выражение и явная IANA-зона, по умолчанию UTC. Применить валидатор и вычислитель на сервере из одной библиотеки, например `robfig/cron/v3`, с предварительной проверкой числа полей, без секций секунд и без префикса `TZ=` в строке. Проверять, что следующий запуск существует, показывать его в интерфейсе. При остановке, отключении или замене настроек отменять больше не нужные задачи. Слот определяется расписанием и временем запуска, совпавшие повторные вызовы не должны создавать второй активный запуск для того же получателя.
-3. **Снимок без вмешательства в алерты.** Повторно использовать клиент CPA, но не `pollQuotas`. Перечитать список аккаунтов, взять доступные поля статуса и запросить QuotaProvider, даже если пороги квот выключены. Ограничить параллелизм, сроки и частоту обращений. Получатели, чьи задания стартуют в одну минуту, могут разделить один свежий снимок, не меняя независимость доставки. Время до сброса считать от зафиксированного момента снимка с учётом уже нормализованного `ResetsAt`. Не вызывать модели и не хранить сырые тела запросов и ответов.
-4. **Карточки и подпись.** Рисовать PNG в памяти средствами Go по утверждённому макету CPA со встроенной кириллицей. Карточка показывает провайдера, тариф, email (или безопасное отображаемое имя), статус и модельную паузу. Для каждого окна рисовать процент остатка и пропорциональную полоску: от 70% зелёную, от 30% янтарную, ниже 30% красную. Неизвестный остаток показывать без цветной заливки и с явной отметкой. Сброс показывать абсолютным временем в зоне получателя и интервалом до него относительно снимка. Переносить длинный логин и делить большие карточки между страницами, повторяя идентификацию аккаунта. Сохранять статистику и время в подписи и нумерацию страниц.
-5. **Подписка без догадок о платеже.** Брать план и уровень из нормализованного `QuotaSubscription`, для Codex использовать `id_token.plan_type` как резерв. Брать срок активности только из проецированного Codex `id_token.chatgpt_subscription_active_until` и подписывать «Подписка активна до». Не извлекать claims из сырого токена. CPA v8.1.20 не подтверждает дату следующей оплаты, поэтому без срока активности показывать «Следующая оплата — Нет данных». Не использовать `account`, ключи, ответы провайдера, срок OAuth или дату сброса как замену.
-6. **Прямая загрузка.** Telegram получает PNG через multipart `sendPhoto` с `chat_id` и подписью. Rocket.Chat получает файл через `rooms.media/{rid}` и публикацию с подписью через `rooms.mediaConfirm/{rid}/{fileId}`. Для него сохраняются HTTPS-адрес сервера, ID комнаты, ID пользователя и токен. Не допускать перехода по перенаправлениям с секретами. Не переиспользовать обычный текстовый Rocket.Chat webhook для отправки файла.
+1. **Separate settings.** Add a Management Center section and protected GET/PUT routes for reports. Save configuration atomically in a separate file with restricted access. Keep the existing settings format unchanged. Keep secrets on the server and exclude them from browser responses. Never forward a saved token automatically when the Rocket.Chat server changes.
+2. **Cron and lifecycle.** Each recipient gets one five-field cron expression and an explicit IANA time zone that defaults to UTC. Use one server-side library such as `robfig/cron/v3` for validation and calculation. Check the field count first and reject seconds and the `TZ=` prefix. Verify that a future run exists and show it in the interface. Cancel obsolete jobs on shutdown, disablement or settings replacement. A schedule and start time identify a slot. Duplicate calls for the same slot must never create a second active run for the same recipient.
+3. **Snapshot independent of alerts.** Reuse the CPA client and keep snapshot collection separate from `pollQuotas`. Reload accounts, read available status fields and query QuotaProvider even when quota thresholds are disabled. Limit concurrency, time and request frequency. Recipients scheduled in the same minute may share a fresh snapshot while retaining independent delivery. Calculate the interval to the normalized `ResetsAt` from the fixed snapshot time. Avoid model requests and never retain raw request or response bodies.
+4. **Cards and caption.** Render a PNG in memory with Go using the approved CPA layout and embedded Cyrillic support. Each card shows provider, plan, email or safe display name, status and model pause. For each window, show the remaining percentage and a proportional bar in green at 70% or more, amber from 30% to below 70%, and red below 30%. Mark missing values explicitly and leave the bar unfilled. Show resets as an absolute time in the recipient's time zone and an interval from the snapshot. Wrap long login names and split large cards across pages, repeating account identification. Keep statistics and time in the caption and number the pages.
+5. **Subscription and payment dates.** Read the plan and tier from normalized `QuotaSubscription`, falling back to `id_token.plan_type` for Codex. Use only the projected Codex field `id_token.chatgpt_subscription_active_until` for the date labeled "Subscription active until". Never extract claims from a raw token. CPA v8.1.20 does not confirm the next payment date. Without a validity date, mark the next payment as unavailable. Never substitute `account`, keys, provider responses, OAuth expiration or a reset date.
+6. **Direct upload.** Telegram receives PNG files through multipart `sendPhoto` with `chat_id` and a caption. Upload the file to Rocket.Chat through `rooms.media/{rid}` and publish it with a caption through `rooms.mediaConfirm/{rid}/{fileId}`. Store the HTTPS server URL, room ID, user ID and token. Never follow redirects with credentials. Use the dedicated file transport and keep regular Rocket.Chat webhooks for text.
 
 ## Risks / Trade-offs
 
-- Не все записи наблюдаемы через `credentials`. Upstream-ключи из YAML в CPA v8.1.20 не отображаются там, а проценты квоты доступны только для совместимых QuotaProvider.
-- Некоторые источники не отдают время сброса или подтверждённый числовой остаток. Квоту показывать частично или как неизвестную. Перед включением поддержки источника проверить, что API не подставляет 0 при отсутствии значения.
-- Слишком большие изображения и подписи ограничены платформами. Подготовить читаемые страницы в пределах лимитов и явно фиксировать частичную доставку.
-- Настройки доступа к файлам контролирует сам Rocket.Chat. Для приватных сводок должны быть включены защита файлов и доступ по членству в комнате. У сервисного пользователя должно быть право отправки файлов.
-- Если чат принял файл, но не вернул ответ, повтор публикации может дать дубликат. Не повторять неоднозначное подтверждение автоматически, отличать неопределённый результат от точно отклонённого.
+- The `credentials` endpoint exposes only some entries. It omits upstream keys from YAML in CPA v8.1.20. Quota percentages require compatible QuotaProvider implementations.
+- Some sources omit reset times or confirmed numeric balances. Show partial or unknown quota data. Before supporting a source, verify that its API never substitutes zero for a missing value.
+- Platforms limit image and caption sizes. Generate readable pages within those limits and record partial delivery explicitly.
+- Rocket.Chat controls file access. Private reports require file protection and access restricted to room members. The service user needs upload permission.
+- A chat may accept a file without returning a response. Repeating publication in that case risks duplicates. Distinguish an uncertain result from a definite rejection and never retry ambiguous confirmations automatically.
 
 ## Migration Plan
 
-Новые установки и обновления начинают с выключенными сводками. Команды установки и старые настройки алертов сохраняются. Секцию можно выключить без переустановки плагина.
+Reports start disabled on new installations and upgrades. Installation commands and existing alert settings stay unchanged. Users can disable the section without reinstalling the plugin.
 
 ## Sources
 
-- [Схемы CLIProxyAPI v8.1.20](https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.1.20/sdk/pluginapi/types.go)
-- [Библиотека cron](https://github.com/robfig/cron)
+- [CLIProxyAPI v8.1.20 schemas](https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.1.20/sdk/pluginapi/types.go)
+- [Cron library](https://github.com/robfig/cron)
 - [Telegram Bot API sendPhoto](https://core.telegram.org/bots/api#sendphoto)
-- [Rocket.Chat — загрузка файла](https://developer.rocket.chat/apidocs/upload-media-files-to-a-room)
-- [Rocket.Chat — публикация файла в комнате](https://developer.rocket.chat/apidocs/check-uploaded-file)
-- [Rocket.Chat — доступ к загруженным файлам](https://docs.rocket.chat/docs/file-storage)
+- [Rocket.Chat file upload](https://developer.rocket.chat/apidocs/upload-media-files-to-a-room)
+- [Publishing a file in a Rocket.Chat room](https://developer.rocket.chat/apidocs/check-uploaded-file)
+- [Access to uploaded Rocket.Chat files](https://docs.rocket.chat/docs/file-storage)

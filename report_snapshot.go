@@ -75,7 +75,7 @@ func collectReport(ctx context.Context, source telemetry) reportSnapshot {
 			name = safeReportLabel(a.Name, 512)
 		}
 		if strings.TrimSpace(name) == "" {
-			name = "Без имени"
+			name = messageText("anonymous")
 		}
 		s.Accounts[i] = reportAccount{
 			Name: name, Provider: safeReportLabel(a.Provider, 48), Plan: a.Plan, State: a.State,

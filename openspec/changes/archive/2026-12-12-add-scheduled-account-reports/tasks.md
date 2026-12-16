@@ -1,23 +1,23 @@
 # Tasks
 
-## 1. Настройки и расписание
+## 1. Settings and scheduling
 
-- [x] 1.1 Добавить независимое хранилище конфигурации сводок и защищённые маршруты чтения и записи. Проверить старую конфигурацию без миграции, выключенное состояние по умолчанию, секреты на чтении, смену сервера Rocket.Chat и сохранение после перезапуска.
-- [x] 1.2 Добавить валидатор пяти полей cron и IANA-зоны и расчёт ближайшего запуска. Тестами проверить списки, диапазоны, шаги, неверные и недостижимые выражения, границы часовых поясов и сохранение предыдущего расписания при ошибке.
-- [x] 1.3 Добавить отдельную секцию Management Center с выключателем, списком чатов, cron, часовым поясом, ближайшим запуском и подсветкой ошибок. На браузерной заглушке проверить сохранение разных расписаний для Telegram и Rocket.Chat без изменения алертов.
+- [x] 1.1 Add independent report configuration storage and protected read and write routes. Verify compatibility with existing configuration without migration, disabled defaults, secret handling on reads, Rocket.Chat server changes and persistence across restarts.
+- [x] 1.2 Validate five-field cron expressions and IANA time zones and calculate the next run. Test lists, ranges, steps, invalid and unreachable expressions, time zone boundaries and preservation of the previous schedule on failure.
+- [x] 1.3 Add a dedicated Management Center section with a switch, chat list, cron expression, time zone, next run and error highlighting. Use a browser stub to verify saving different schedules for Telegram and Rocket.Chat without changing alerts.
 
-## 2. Снимок и отправка
+## 2. Snapshot and delivery
 
-- [x] 2.1 Собрать свежий снимок аккаунтов и квот через текущий адаптер CPA с ограничением времени и параллельности. Проверить несколько окон, подтверждённый ноль, отсутствующее время сброса, частичный отказ, пустой список и отсутствие зависимости от порогов алертов.
-- [x] 2.2 Сгенерировать читаемую PNG-таблицу и краткую подпись. Проверить кириллицу, перенос длинных имён, корректное время до сброса, разбивку на страницы и отсутствие чувствительных полей на изображении.
-- [x] 2.3 Подключить multipart Telegram и двухшаговую отправку Rocket.Chat с аутентификацией и подписью. HTTPS-заглушками проверить параметры, лимиты, отказ на одном шаге, независимость каналов и отсутствие секретов в диагностике. Описать настройку доступа к медиафайлам Rocket.Chat.
+- [x] 2.1 Fetch fresh accounts and quotas through the existing CPA adapter with time and concurrency limits. Test multiple windows, confirmed zero, missing reset time, partial failure, empty lists and independence from alert thresholds.
+- [x] 2.2 Generate a readable PNG table and short caption. Verify Cyrillic text, wrapping long names, time to reset, pagination and the absence of sensitive fields in the image.
+- [x] 2.3 Implement authenticated Telegram multipart uploads and two-step Rocket.Chat delivery with captions. Use HTTPS stubs to verify parameters, limits, single-step failure, channel isolation and secret-free diagnostics. Document Rocket.Chat media access settings.
 
-## 3. Планировщик и сквозные проверки
+## 3. Scheduler and end-to-end testing
 
-- [x] 3.1 Подключить задачи к жизненному циклу плагина. Тестами с управляемыми часами проверить разные сроки, выключение, замену расписания, отсутствие параллельных запусков и отсутствие повторов за простой.
-- [x] 3.2 Собрать Linux-плагин и провести сквозной тест на CPA с заглушками источника и обоих получателей. Подтвердить актуальные данные в сводке, независимость событийных алертов и корректную работу при недоступном адресате. Передать набор проверок и границы поддержки.
+- [x] 3.1 Connect jobs to the plugin lifecycle. Use a controlled clock to test different schedules, disablement, schedule replacement, prevention of concurrent runs and skipping deliveries missed during downtime.
+- [x] 3.2 Build the Linux plugin and run an end-to-end CPA test with stubs for the source and both recipients. Verify fresh report data, independent event alerts and correct handling of an unavailable recipient. Report the checks and support boundaries.
 
-## 4. Карточки по утверждённому макету
+## 4. Cards following the approved layout
 
-- [x] 4.1 Расширить безопасную проекцию CPA и заменить PNG-таблицу карточками. Сохранить контекст, лимиты страниц и подпись, не менять UI, доставку, расписание и алерты.
-- [x] 4.2 Проверить перенос, кириллицу, все окна на нескольких страницах, полоски остатка, неизвестные данные, часовой пояс, отсутствие секретов, race и штатный CPA E2E в Docker.
+- [x] 4.1 Extend the safe CPA projection and replace the PNG table with cards. Preserve context, page limits and caption. Keep the UI, delivery, scheduler and alerts unchanged.
+- [x] 4.2 Check wrapping, Cyrillic text, all windows across multiple pages, remaining quota bars, unknown data, time zone and absence of secrets. Run race detection and the standard CPA end-to-end test in Docker.

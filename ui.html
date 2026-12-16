@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -582,6 +582,33 @@
         }
       }
 
+      #language {
+        margin-left: auto;
+        width: auto;
+        max-width: 134px;
+        min-height: 34px;
+        padding: 5px;
+      }
+      @media (max-width: 440px) {
+        .brand {
+          font-size: 14px;
+          line-height: 1.15;
+          gap: 6px;
+        }
+        #language {
+          max-width: 100px;
+          font-size: 13px;
+        }
+        nav {
+          gap: 5px;
+        }
+        nav #nav {
+          gap: 0;
+        }
+        .mark, #language {
+          flex-shrink: 0;
+        }
+      }
       #nav {
         display: flex;
         align-items: center;
@@ -649,7 +676,7 @@
         padding: 0;
       }
       .list:empty::after {
-        content: 'Получателей пока нет';
+        content: attr(data-empty);
         display: block;
         text-align: center;
         padding: 24px;
@@ -692,11 +719,21 @@
           Account Watcher
           <span class="subbrand">CLIProxyAPI</span>
         </div>
+        <select id="language" data-label="language" data-tip="languageHelp">
+          <option value="" data-i18n="auto"></option>
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+          <option value="zh-TW" lang="zh-TW">繁體中文</option>
+          <option value="en" lang="en">English</option>
+          <option value="ru" lang="ru">Русский</option>
+          <option value="vi" lang="vi">Tiếng Việt</option>
+          <option value="ko" lang="ko">한국어</option>
+          <option value="tr" lang="tr">Türkçe</option>
+        </select>
         <div id="nav" hidden>
-          <button type="button" id="open-connection" aria-label="Настройки" data-help="Настройки">
+          <button type="button" id="open-connection" data-label="settings" data-tip="settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l1-2h4l1 2 2 1 2.5-.2 2 3.5L20 11v2l1.5 2.7-2 3.5L17 19l-2 1-1 2h-4l-1-2-2-1-2.5.2-2-3.5L4 13v-2L2.5 8.3l2-3.5L7 5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"/></svg>
           </button>
-          <button type="button" id="logout" aria-label="Выйти" data-help="Выйти">
+          <button type="button" id="logout" data-label="logout" data-tip="logout">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H5Q3 3 3 5v14q0 2 2 2h5 M9 12h12 M16 7l5 5-5 5"/></svg>
           </button>
         </div>
@@ -704,23 +741,23 @@
     </div>
     <main class="shell">
       <form id="connection" class="card login">
-        <h2>Подключение к CPA</h2>
+        <h2 data-i18n="connection"></h2>
         <label
-          data-help="Ключ администрирования панели CLIProxyAPI. Чтобы использовать его для фоновой работы, после входа откройте «Настройки»."
+          data-tip="keyHelp"
         >
-          Ключ управления CLIProxyAPI
+          <span data-i18n="key"></span>
           <input id="key" type="password" required autocomplete="off" />
         </label>
         <button
           class="primary"
-          data-help="Проверяет ключ управления и загружает настройки алертов и сводок. Сообщения не отправляются."
+          data-tip="connectHelp"
         >
-          Подключиться
+          <span data-i18n="connect"></span>
         </button>
         <label id="remember-option" class="checkbox" hidden
-          data-help="Сохраняет вход в этом браузере до выхода. Используйте только на личном устройстве. Ключ фонового мониторинга настраивается отдельно.">
+          data-tip="rememberHelp">
           <input type="checkbox" id="remember" autocomplete="off" />
-          Запомнить на этом устройстве
+          <span data-i18n="remember"></span>
         </label>
         <small id="login-hint" class="note" hidden></small>
         <output id="message" aria-live="polite"></output>
@@ -730,28 +767,28 @@
         <p id="connection-notice" hidden role="status"></p>
         <div class="pagehead">
           <div>
-            <h1>Уведомления об аккаунтах</h1>
-            <p>Правила алертов и доставка сводок по расписанию.</p>
+            <h1 data-i18n="title"></h1>
+            <p data-i18n="subtitle"></p>
           </div>
           <div>
             <button
               form="settings"
               id="save"
               class="primary"
-              data-help="Сохраняет пороги и получателей алертов. Настройки сводок сохраняются отдельно."
+              data-tip="saveAlertsHelp"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg>
-              Сохранить алерты
+              <span data-i18n="saveAlerts"></span>
             </button>
             <button
               form="reports-form"
               id="reports-save"
               hidden
               class="primary"
-              data-help="Сохраняет список чатов, расписания и выключатель сводок. Отправка начнётся по расписанию."
+              data-tip="saveReportsHelp"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg>
-              Сохранить сводки
+              <span data-i18n="saveReports"></span>
             </button>
           </div>
         </div>
@@ -760,45 +797,45 @@
             class="tab"
             id="alerts-tab"
             aria-pressed="true"
-            data-help="Показать пороги и получателей алертов. Черновики обеих вкладок сохраняются при переключении."
+            data-tip="alertsHelp"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-7 4 14 3-7h5" /></svg>
-            Алерты
+            <span data-i18n="alerts"></span>
           </button>
           <button
             class="tab"
             id="reports-tab"
             aria-pressed="false"
-            data-help="Показать настройки плановых сводок, чаты и ближайшие запуски."
+            data-tip="reportsHelp"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <rect x="3" y="3" width="18" height="18" rx="3" />
               <path d="M7 16v-3m5 3V7m5 9v-6" />
             </svg>
-            PNG-сводки
+            <span data-i18n="reports"></span>
           </button>
         </div>
         <form id="settings">
           <fieldset>
             <section class="card">
-              <div class="section-head"><h2>Ошибки и квоты</h2></div>
+              <div class="section-head"><h2 data-i18n="thresholds"></h2></div>
               <div class="fields">
                 <label
-                  data-help="Сколько ошибок одного аккаунта в пределах окна нужно для алерта. Например, 5 ошибок."
+                  data-tip="thresholdHelp"
                 >
-                  Порог ошибок
+                  <span data-i18n="threshold"></span>
                   <input id="threshold" type="number" min="1" step="1" required />
                 </label>
                 <label
-                  data-help="За сколько последних секунд считать ошибки отдельно по каждому аккаунту. Например, 600 секунд — 10 минут."
+                  data-tip="windowHelp"
                 >
-                  Окно подсчёта, сек
+                  <span data-i18n="window"></span>
                   <input id="window" type="number" min="1" step="1" required />
                 </label>
                 <label
-                  data-help="Укажите до 10 разных целых процентов от 0 до 100 через запятую. Алерт приходит при снижении остатка через порог. Пустое поле отключает квотные алерты."
+                  data-tip="quotaHelp"
                 >
-                  Пороги остатка квоты, %
+                  <span data-i18n="quota"></span>
                   <input id="quotas" type="text" inputmode="numeric" placeholder="30, 20, 10" />
                 </label>
               </div>
@@ -807,35 +844,35 @@
                   <circle cx="12" cy="12" r="9" />
                   <path d="M12 11v5m0-9v.5" />
                 </svg>
-                Если хотя бы одна модель аккаунта встанет на паузу, плагин отправит отдельный алерт.
+                <span data-i18n="modelPause"></span>
               </p>
             </section>
             <section class="card">
               <div class="section-head">
                 <h2>
-                  Получатели алертов
+                  <span data-i18n="recipients"></span>
                   <span class="count" id="alert-count"></span>
                 </h2>
                 <button
                   class="outline"
                   type="button"
                   id="add"
-                  data-help="Добавляет получателя алертов. Он начнёт получать уведомления после сохранения."
+                  data-tip="addHelp"
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-                  Добавить получателя
+                  <span data-i18n="add"></span>
                 </button>
               </div>
               <div class="row heading">
-                <span>Получатель</span>
-                <span>Канал</span>
-                <span>Действия</span>
+                <span data-i18n="recipient"></span>
+                <span data-i18n="channel"></span>
+                <span data-i18n="actions"></span>
               </div>
               <div id="recipients" class="list"></div>
             </section>
           </fieldset>
           <footer>
-            Проверка доставки доступна после сохранения получателя.
+            <span data-i18n="testHint"></span>
             <output id="save-result" aria-live="polite"></output>
           </footer>
         </form>
@@ -845,56 +882,56 @@
             id="reports-reload"
             class="outline"
             hidden
-            data-help="Повторно запрашивает настройки сводок без отправки сообщений."
+            data-tip="reloadHelp"
           >
-            Повторить загрузку
+            <span data-i18n="reload"></span>
           </button>
           <form id="reports-form" hidden>
             <fieldset>
               <section class="card mode">
                 <div>
-                  <h2>Отправлять по расписанию</h2>
-                  <p>Перед отправкой обновляем квоты включённых аккаунтов.</p>
+                  <h2 data-i18n="schedule"></h2>
+                  <p data-i18n="refresh"></p>
                 </div>
                 <label
                   class="checkbox"
-                  data-help="Включает расписание для активных чатов после сохранения. Отправить сводку вручную можно и без расписания."
+                  data-tip="scheduleHelp"
                 >
                   <input
                     class="switch"
                     id="reports-enabled"
                     type="checkbox"
                     role="switch"
-                    aria-label="Отправлять по расписанию"
+                    data-label="schedule"
                   />
                 </label>
               </section>
               <section class="card">
                 <div class="section-head">
                   <h2>
-                    Чаты для сводок
+                    <span data-i18n="chats"></span>
                     <span class="count" id="report-count"></span>
                   </h2>
                   <button
                     id="reports-add"
                     type="button"
                     class="outline"
-                    data-help="Добавляет чат для плановых сводок со своим расписанием."
+                    data-tip="addChatHelp"
                   >
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-                    Добавить чат
+                    <span data-i18n="addChat"></span>
                   </button>
                 </div>
                 <div class="row report heading">
-                  <span>Чат</span>
-                  <span>Расписание</span>
-                  <span>Ближайший запуск</span>
-                  <span>Действия</span>
+                  <span data-i18n="chat"></span>
+                  <span data-i18n="timing"></span>
+                  <span data-i18n="next"></span>
+                  <span data-i18n="actions"></span>
                 </div>
                 <div id="report-recipients" class="list"></div>
               </section>
             </fieldset>
-            <footer>Время ближайшего запуска указано в часовом поясе чата.</footer>
+            <footer data-i18n="zoneNote"></footer>
           </form>
           <output id="reports-result" aria-live="polite"></output>
         </section>
@@ -912,22 +949,22 @@
         <span class="stack channel"></span>
         <span class="stack next-report"></span>
         <div class="buttons">
-          <label class="checkbox" data-help="Включает или приостанавливает отправку в этот чат. Сохраните сводки, чтобы применить изменение.">
+          <label class="checkbox" data-tip="toggleHelp">
             <input class="switch chat-enabled" type="checkbox" role="switch" />
           </label>
           <button
             class="action edit"
             type="button"
-            aria-label="Редактировать"
-            data-help="Открывает настройки получателя. Применённые правки нужно сохранить на вкладке."
+            data-label="edit"
+            data-tip="editHelp"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l5-1L21 7l-4-4L5 15z" /></svg>
           </button>
           <button
             class="action test"
             type="button"
-            aria-label="Проверить доставку"
-            data-help="Test Connection. Отправляет тестовое сообщение с видимыми плагину аккаунтами. Сначала сохраните получателя. Проверьте, что сообщение появилось в чате."
+            data-label="test"
+            data-tip="testHelp"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="m3 10 18-7-5 18-5-7-8-4Z M11 14 21 3" />
@@ -936,8 +973,8 @@
           <button
             class="action remove danger"
             type="button"
-            aria-label="Удалить"
-            data-help="Исключает получателя из списка. Изменения вступят в силу после сохранения."
+            data-label="remove"
+            data-tip="removeHelp"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15m-8 4v7m4-7v7" />
@@ -963,33 +1000,32 @@
     </template>
     <dialog id="connection-dialog" aria-labelledby="connection-title">
       <form id="connection-form">
-        <h2 id="connection-title">Подключение к CPA</h2>
+        <h2 id="connection-title" data-i18n="connection"></h2>
         <p id="connection-source"></p>
-        <p>Для чтения аккаунтов и квот при закрытой панели плагину нужен ключ управления.
-          Адрес и ключ сохраняются в файле connection.json в каталоге данных, выбранном при установке.</p>
+        <p data-i18n="connectionNote"></p>
         <fieldset>
-          <label data-help="Укажите адрес сервера из конфигурации CPA или loopback с протоколом и портом, без пути /v0/management. Установщик определяет адрес автоматически.">
-            Адрес Management API
+          <label data-tip="urlHelp">
+            <span data-i18n="url"></span>
             <input id="management-url" type="url" required autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:8317" />
           </label>
           <button type="button" class="outline" id="use-login"
-            data-help="Проверяет доступ к аккаунтам и сохраняет на сервере ключ, с которым вы вошли в плагин.">
-            Использовать ключ входа
+            data-tip="useKeyHelp">
+            <span data-i18n="useKey"></span>
           </button>
-          <label data-help="Введите другой ключ управления CPA, если хотите использовать его для фоновых запросов.">
-            Другой ключ управления
+          <label data-tip="otherKeyHelp">
+            <span data-i18n="otherKey"></span>
             <input id="background-key" type="password" required autocomplete="new-password" />
           </label>
-          <button class="primary" data-help="Проверяет введённый ключ через Management API и заменяет сохранённый ключ при успешной проверке.">
-            Проверить и сохранить
+          <button class="primary" data-tip="verifyHelp">
+            <span data-i18n="verify"></span>
           </button>
           <output id="connection-result" role="status"></output>
           <footer>
             <button type="button" class="danger" id="clear-key" hidden
-              data-help="Удаляет сохранённые адрес и ключ. Плагин вернётся к параметрам службы CPA.">
-              Сбросить подключение
+              data-tip="resetHelp">
+              <span data-i18n="reset"></span>
             </button>
-            <button type="button" class="outline" id="close-connection" data-help="Закрывает окно и очищает поле ввода.">Закрыть</button>
+            <button type="button" class="outline" id="close-connection" data-tip="closeHelp"><span data-i18n="close"></span></button>
           </footer>
         </fieldset>
       </form>
@@ -1003,121 +1039,121 @@
             type="button"
             id="cancel"
             class="outline"
-            data-help="Закрывает окно и отменяет изменения этого сеанса редактирования."
+            data-tip="cancelHelp"
           >
-            Отмена
+            <span data-i18n="cancel"></span>
           </button>
           <button
             class="primary"
-            data-help="Переносит данные в черновик. Для отправки настроек на сервер нажмите кнопку сохранения на вкладке."
+            data-tip="applyHelp"
           >
-            Применить
+            <span data-i18n="apply"></span>
           </button>
         </footer>
       </form>
     </dialog>
     <template id="report-row">
       <fieldset>
-        <label data-help="Понятное имя получателя в настройках. Оно не меняет название чата или бота.">
-          Название
+        <label data-tip="nameHelp">
+          <span data-i18n="name"></span>
           <input data-report="name" required />
         </label>
-        <label data-help="Выберите способ доставки. От типа зависят поля, которые нужно заполнить.">
-          Тип
+        <label data-tip="typeHelp">
+          <span data-i18n="type"></span>
           <select data-report="type">
             <option value="telegram">Telegram</option>
             <option value="rocketchat">Rocket.Chat</option>
           </select>
         </label>
         <label
-          data-help="Пять полей: минута, час, день месяца, месяц, день недели. Например, 0 9 * * 1-5 — по будням в 09:00 по указанному часовому поясу."
+          data-tip="cronHelp"
         >
-          Расписание cron
+          <span data-i18n="cron"></span>
           <input data-report="cron" placeholder="0 9 * * 1-5" spellcheck="false" required />
           <small class="cron-error" aria-live="polite"></small>
         </label>
-        <label data-help="Часовой пояс расписания и времени в отчёте. Например, Europe/Moscow или UTC.">
-          Часовой пояс IANA
+        <label data-tip="zoneHelp">
+          <span data-i18n="zone"></span>
           <input data-report="timezone" value="UTC" placeholder="Europe/Moscow" spellcheck="false" required />
         </label>
         <label
-          data-help="ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат."
+          data-tip="chatIdHelp"
         >
-          Chat ID
+          <span data-i18n="chatId"></span>
           <input data-report="chatId" autocomplete="off" />
         </label>
         <label
-          data-help="Токен бота от BotFather. Если редактируете существующего получателя, оставьте поле пустым, чтобы сохранить токен."
+          data-tip="botTokenHelp"
         >
-          Bot Token
+          <span data-i18n="botToken"></span>
           <input data-report="botToken" type="password" autocomplete="new-password" />
         </label>
         <label
-          data-help="Базовый HTTPS-адрес сервера Rocket.Chat, а не адрес входящего вебхука. При смене сервера нужно указать новый токен."
+          data-tip="rocketUrlHelp"
         >
-          HTTPS-адрес Rocket.Chat
+          <span data-i18n="rocketUrl"></span>
           <input data-report="serverUrl" type="url" autocomplete="off" />
         </label>
         <label
-          data-help="Внутренний ID комнаты Rocket.Chat. Пользователь, чей токен указан ниже, должен иметь право отправлять в неё файлы."
+          data-tip="roomHelp"
         >
-          ID комнаты
+          <span data-i18n="room"></span>
           <input data-report="roomId" autocomplete="off" />
         </label>
         <label
-          data-help="ID пользователя Rocket.Chat, которому принадлежит указанный токен. Это не имя пользователя."
+          data-tip="userHelp"
         >
-          ID пользователя
+          <span data-i18n="user"></span>
           <input data-report="userId" autocomplete="off" />
         </label>
         <label
-          data-help="Токен для REST API Rocket.Chat. Для сохранения токена оставьте поле пустым. При смене сервера или пользователя введите новый токен."
+          data-tip="rocketTokenHelp"
         >
-          Токен Rocket.Chat
+          <span data-i18n="rocketToken"></span>
           <input data-report="authToken" type="password" autocomplete="new-password" />
         </label>
         <small>
-          Пустые поля секретов сохраняют текущие значения. При смене сервера Rocket.Chat укажите токен заново.
+          <span data-i18n="keepReport"></span>
         </small>
       </fieldset>
     </template>
 
     <template id="row">
       <fieldset>
-        <label data-help="Понятное имя получателя в настройках. Оно не меняет название чата или бота.">
-          Название
+        <label data-tip="nameHelp">
+          <span data-i18n="name"></span>
           <input data-field="name" required />
         </label>
-        <label data-help="Выберите способ доставки. От типа зависят поля, которые нужно заполнить.">
-          Тип
+        <label data-tip="typeHelp">
+          <span data-i18n="type"></span>
           <select data-field="type">
-            <option value="json">JSON webhook</option>
+            <option value="json" data-i18n="json"></option>
             <option value="telegram">Telegram</option>
             <option value="rocketchat">Rocket.Chat</option>
           </select>
         </label>
         <label
-          data-help="Полный HTTPS-адрес приёмника JSON или входящего вебхука Rocket.Chat. Можно оставить пустым, чтобы сохранить текущий адрес."
+          data-tip="webhookHelp"
         >
           HTTPS URL
           <input data-field="url" type="password" autocomplete="off" />
         </label>
         <label
-          data-help="ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат."
+          data-tip="chatIdHelp"
         >
-          Chat ID
+          <span data-i18n="chatId"></span>
           <input data-field="chatId" autocomplete="off" />
         </label>
         <label
-          data-help="Токен бота от BotFather. Если редактируете существующего получателя, оставьте поле пустым, чтобы сохранить токен."
+          data-tip="botTokenHelp"
         >
-          Bot Token
+          <span data-i18n="botToken"></span>
           <input data-field="botToken" type="password" autocomplete="off" />
         </label>
         <label
-          data-help="Объект JSON с заголовками запроса. При смене URL задайте заголовки заново или введите {}, чтобы очистить сохранённые."
+          data-tip="headersHelp"
         >
-          Дополнительные заголовки JSON
+          <span data-i18n="headers"></span>
           <textarea
             data-field="headers"
             placeholder='{"Authorization":"Bearer …"}'
@@ -1126,15 +1162,1389 @@
           ></textarea>
         </label>
         <small>
-          Пустые поля сохраняют прежние секреты. При смене URL вебхука JSON задайте заголовки заново или
-          введите {} для очистки.
+          <span data-i18n="keepAlert"></span>
         </small>
       </fieldset>
     </template>
 
     <script>
       'use strict';
+      const translations = {
+        'en': {
+          settings: "Settings",
+          logout: "Sign out",
+          connection: "Connect to CPA",
+          keyHelp: "Enter your CLIProxyAPI management key. To use it in the background, open Settings after signing in.",
+          key: "CLIProxyAPI management key",
+          connectHelp: "Check the key and load alert and report settings without sending messages.",
+          connect: "Connect",
+          rememberHelp: "Stay signed in on this browser until you sign out. Only use this on a personal device. Set the background key separately.",
+          remember: "Remember me on this device",
+          title: "Account notifications",
+          subtitle: "Configure alert rules and schedule reports.",
+          saveAlertsHelp: "Save alert thresholds and recipients. Save reports separately.",
+          saveAlerts: "Save alerts",
+          saveReportsHelp: "Save chats, schedules and the schedule switch. Reports will follow the saved schedules.",
+          saveReports: "Save reports",
+          alertsHelp: "View alert thresholds and recipients. Switching tabs keeps both drafts.",
+          alerts: "Alerts",
+          reportsHelp: "View report schedules, chats and upcoming runs.",
+          reports: "PNG reports",
+          thresholds: "Errors and quotas",
+          thresholdHelp: "Number of errors on one account within the window that trigger an alert, e.g. 5.",
+          threshold: "Error threshold",
+          windowHelp: "Count errors per account over the last N seconds. 600 seconds is 10 minutes.",
+          window: "Time window (seconds)",
+          quotaHelp: "Enter up to 10 distinct integers from 0 to 100, separated by commas. An alert fires as the remaining quota drops past a threshold. Leave blank to disable.",
+          quota: "Remaining quota thresholds (%)",
+          modelPause: "You get a separate alert if any model on an account pauses.",
+          recipients: "Alert recipients",
+          addHelp: "The new recipient starts receiving alerts after you save.",
+          add: "Add recipient",
+          recipient: "Recipient",
+          channel: "Channel",
+          actions: "Actions",
+          testHint: "Save the recipient before testing delivery.",
+          reloadHelp: "Reload report settings without sending messages.",
+          reload: "Retry loading",
+          schedule: "Send on schedule",
+          refresh: "Quotas for enabled accounts refresh before delivery.",
+          scheduleHelp: "Save to enable schedules for active chats. You can still send manually with scheduling off.",
+          chats: "Report chats",
+          addChatHelp: "Add a chat with its own report schedule.",
+          addChat: "Add chat",
+          chat: "Chat",
+          timing: "Schedule",
+          next: "Next run",
+          zoneNote: "Next run times use each chat’s time zone.",
+          toggleHelp: "Start or pause delivery to this chat. Save reports to apply.",
+          edit: "Edit",
+          editHelp: "Edit the recipient. Save changes on the tab after applying.",
+          test: "Test delivery",
+          testHelp: "Test Connection sends a list of visible accounts. Save the recipient first, then check the chat for the message.",
+          remove: "Remove",
+          removeHelp: "Remove the recipient from the list after saving.",
+          connectionNote: "The plugin needs a management key to read accounts and quotas while the panel is closed. It stores the URL and key in connection.json in the data directory chosen during installation.",
+          urlHelp: "Use the configured CPA server address or loopback, including protocol and port. Omit /v0/management. The installer detects the address automatically.",
+          url: "Management API URL",
+          useKeyHelp: "Check access to accounts and save your sign-in key on the server.",
+          useKey: "Use sign-in key",
+          otherKeyHelp: "Enter a different CPA management key for background requests.",
+          otherKey: "Other management key",
+          verifyHelp: "Replace the saved key only after successful Management API verification.",
+          verify: "Verify and save",
+          resetHelp: "Remove the saved URL and key and use CPA service defaults.",
+          reset: "Reset connection",
+          closeHelp: "Close and clear the key field.",
+          close: "Close",
+          cancelHelp: "Discard changes from this editing session.",
+          cancel: "Cancel",
+          applyHelp: "Update the draft. Save on the tab to submit it to the server.",
+          apply: "Apply",
+          nameHelp: "A label for this recipient. The chat or bot name stays the same.",
+          name: "Name",
+          typeHelp: "Choose a delivery method to see its required fields.",
+          type: "Type",
+          cronHelp: "Minute, hour, day of month, month, day of week. For example, 0 9 * * 1-5 runs weekdays at 09:00 in the selected time zone.",
+          cron: "Cron schedule",
+          zoneHelp: "Time zone for scheduling and report timestamps, e.g. Europe/Moscow or UTC.",
+          zone: "IANA time zone",
+          chatIdHelp: "Target Telegram chat ID. Group IDs are usually negative. Grant the bot permission to post.",
+          chatId: "Chat ID",
+          botTokenHelp: "Bot token from BotFather. Leave blank to keep the current token.",
+          botToken: "Bot token",
+          rocketUrlHelp: "Enter the Rocket.Chat server’s HTTPS base URL. Omit the webhook path. Enter a new token when changing servers.",
+          rocketUrl: "Rocket.Chat HTTPS URL",
+          roomHelp: "Internal Rocket.Chat room ID. The token owner needs file upload permission for this room.",
+          room: "Room ID",
+          userHelp: "Internal ID of the Rocket.Chat user who owns the token. Avoid usernames.",
+          user: "User ID",
+          rocketTokenHelp: "Rocket.Chat REST API token. Leave blank to keep it. Enter a new token if you change the server or user.",
+          rocketToken: "Rocket.Chat token",
+          keepReport: "Blank fields keep existing secrets. Re-enter the token if you change Rocket.Chat servers.",
+          json: "JSON webhook",
+          webhookHelp: "Full HTTPS URL for the JSON endpoint or Rocket.Chat incoming webhook. Leave blank to keep it.",
+          headersHelp: "Request headers as a JSON object. If the URL changes, re-enter headers or use {} to clear them.",
+          headers: "Additional JSON headers",
+          keepAlert: "Blank fields keep existing secrets. If the JSON webhook URL changes, re-enter headers or use {} to clear them.",
+          storage: "Browser storage unavailable.",
+          forget: "Could not remove the saved login. Clear site data in your browser.",
+          denied: "CPA rejected the management key. Enter it again.",
+          confirmLogout: "Sign out without saving changes?",
+          missing: "No background key configured.",
+          environment: "Using the key from the CPA service environment.",
+          stored: "Using the key saved in plugin settings.",
+          connectionError: "Cannot read connection settings.",
+          backgroundHint: "To enable background monitoring and reports, open Settings and save your CPA management key.",
+          cpaError: "Cannot read CPA connection settings.",
+          saving: "Saving…",
+          resetDone: "Connection reset.",
+          verified: "Connection verified and saved.",
+          confirmReset: "Reset the saved background URL and key?",
+          dirty: "Unsaved changes.",
+          testing: "Testing…",
+          accounts: "Accounts found",
+          accepted: "Webhook accepted the message. Check the chat.",
+          partial: "Webhook accepted only part of the message.",
+          failed: "Webhook rejected the message.",
+          testError: "Could not start the test.",
+          busy: "Report delivery in progress.",
+          enableFirst: "Enable the chat and save reports first.",
+          saveFirst: "Save this chat first.",
+          sendHelp: "Send a fresh PNG report to this chat now without changing the schedule.",
+          sending: "Refreshing quotas and sending PNG report…",
+          sentNoData: "Report sent without account data. Account lookup failed.",
+          sent: "PNG report sent.",
+          sendError: "Delivery failed.",
+          toggle: "Delivery to {name}",
+          sendNow: "Send now to {name}",
+          chatSettings: "Chat settings",
+          recipientSettings: "Recipient settings",
+          keep: "Leave blank to keep",
+          cronError: "Use five cron fields without seconds or TZ=.",
+          fixCron: "Correct the cron schedule.",
+          headerError: "Headers must be a JSON object.",
+          loginWarning: "Signed in, but the browser could not save the key.",
+          readError: "Could not load settings.",
+          secure: "Use HTTPS or localhost to remember your login.",
+          restoreError: "Could not restore login. Enter the key again.",
+          blocked: "Browser blocked login storage.",
+          quotaError: "Check the remaining quota thresholds.",
+          reportsSaved: "Reports saved.",
+          saved: "Settings saved.",
+          reportsFailed: "Reports could not be saved.",
+          saveFailed: "Settings could not be saved.",
+          disabled: "Chat disabled",
+          scheduleOff: "Schedule disabled",
+          afterSave: "Available after saving",
+          noNext: "No upcoming run",
+          loading: "Loading report settings…",
+          reportsError: "Could not load report settings.",
+          language: "Language",
+          auto: "Auto",
+          languageHelp: "Auto follows CPA or your browser.",
+          empty: "No recipients yet",
+          noAccounts: "No accounts found.",
+          accountError: "Unable to read accounts.",
+          checkConnection: "Check the CPA key, protocol and port.",
+          authError: "Check the room ID, user ID and token.",
+          botError: "Check the chat ID and bot token.",
+          checkChat: "Check the chat before retrying.",
+          dataError: "Check data directory permissions.",
+          timeout: "Delivery timed out.",
+          unavailable: "Recipient unavailable.",
+          reloadRecipients: "Reload the list and check the recipient.",
+          invalidName: "Enter a recipient name.",
+          invalidPort: "Enter a port between 1 and 65535.",
+          invalidAddress: "Use an HTTP or HTTPS address without a path, query or credentials.",
+          localOnly: "Use localhost, loopback or the configured CPA address. Run install.sh again if the CPA address changed.",
+          invalidThreshold: "Check the error threshold and time window. Both must be positive.",
+          configSize: "Settings exceed the 1 MiB limit.",
+          serviceUnavailable: "The service is unavailable. Try again later.",
+          invalidBody: "Invalid request data.",
+          partCount: "Parts accepted",
+          badReply: "The recipient returned an invalid response.",
+          rejected: "The recipient rejected the message.",
+          deliveryCancelled: "Delivery cancelled.",
+          limit: "Too many requests.",
+        },
+        'zh-CN': {
+          settings: "设置",
+          logout: "退出登录",
+          connection: "连接 CPA",
+          keyHelp: "输入 CLIProxyAPI 管理密钥。登录后可在设置中启用后台使用。",
+          key: "CLIProxyAPI 管理密钥",
+          connectHelp: "验证密钥并加载告警和报告设置，不发送消息。",
+          connect: "连接",
+          rememberHelp: "在此浏览器中保持登录，直到退出。仅限个人设备。后台密钥需单独设置。",
+          remember: "在此设备上记住我",
+          title: "账号通知",
+          subtitle: "设置告警规则和报告发送计划。",
+          saveAlertsHelp: "保存告警阈值及接收人。报告需单独保存。",
+          saveAlerts: "保存告警",
+          saveReportsHelp: "保存聊天、计划和定时开关。报告将按计划发送。",
+          saveReports: "保存报告",
+          alertsHelp: "查看告警阈值和接收人。切换标签页不会丢失草稿。",
+          alerts: "告警",
+          reportsHelp: "查看报告计划、聊天和下次发送时间。",
+          reports: "PNG 报告",
+          thresholds: "错误与配额",
+          thresholdHelp: "窗口内单个账号触发告警所需的错误次数，例如 5 次。",
+          threshold: "错误阈值",
+          windowHelp: "按账号统计最近几秒的错误。600 秒即 10 分钟。",
+          window: "时间窗口（秒）",
+          quotaHelp: "用逗号分隔最多 10 个不重复的 0 至 100 整数。剩余配额降至阈值时告警。留空禁用。",
+          quota: "剩余配额阈值 (%)",
+          modelPause: "账号中任一模型暂停时会单独告警。",
+          recipients: "告警接收人",
+          addHelp: "保存后新接收人开始接收告警。",
+          add: "添加接收人",
+          recipient: "接收人",
+          channel: "渠道",
+          actions: "操作",
+          testHint: "保存接收人后即可测试发送。",
+          reloadHelp: "重新加载报告设置，不发送消息。",
+          reload: "重新加载",
+          schedule: "定时发送",
+          refresh: "发送前会刷新已启用账号的配额。",
+          scheduleHelp: "保存后为启用的聊天开启定时发送。关闭定时发送后仍可手动发送。",
+          chats: "报告聊天",
+          addChatHelp: "添加带独立报告计划的聊天。",
+          addChat: "添加聊天",
+          chat: "聊天",
+          timing: "计划",
+          next: "下次运行",
+          zoneNote: "下次运行时间按各聊天的时区显示。",
+          toggleHelp: "启用或暂停此聊天的发送。保存报告后生效。",
+          edit: "编辑",
+          editHelp: "编辑接收人。应用后请在标签页保存。",
+          test: "测试发送",
+          testHelp: "发送包含可见账号列表的测试消息。请先保存接收人，然后在聊天中确认。",
+          remove: "删除",
+          removeHelp: "保存后从列表中移除接收人。",
+          connectionNote: "面板关闭后，插件需要管理密钥来读取账号和配额。地址和密钥保存在安装时选择的数据目录下的 connection.json 文件中。",
+          urlHelp: "使用 CPA 配置中的服务器地址或回环地址，包含协议和端口，省略 /v0/management。安装程序会自动检测地址。",
+          url: "管理 API 地址",
+          useKeyHelp: "验证账号访问权限，并将登录密钥保存到服务器。",
+          useKey: "使用登录密钥",
+          otherKeyHelp: "输入用于后台请求的其他 CPA 管理密钥。",
+          otherKey: "其他管理密钥",
+          verifyHelp: "管理 API 验证成功后替换已保存的密钥。",
+          verify: "验证并保存",
+          resetHelp: "删除已保存的地址和密钥，恢复 CPA 服务默认设置。",
+          reset: "重置连接",
+          closeHelp: "关闭并清空密钥输入框。",
+          close: "关闭",
+          cancelHelp: "放弃本次编辑。",
+          cancel: "取消",
+          applyHelp: "更新草稿。在标签页保存后提交到服务器。",
+          apply: "应用",
+          nameHelp: "接收人显示名称，不影响聊天或机器人名称。",
+          name: "名称",
+          typeHelp: "选择发送方式以显示相应字段。",
+          type: "类型",
+          cronHelp: "分钟、小时、日、月、星期。例如 0 9 * * 1-5 表示所选时区周一至周五 09:00。",
+          cron: "Cron 计划",
+          zoneHelp: "计划和报告时间使用的时区，例如 Europe/Moscow 或 UTC。",
+          zone: "IANA 时区",
+          chatIdHelp: "Telegram 目标聊天 ID，群组 ID 通常为负数。请允许机器人发言。",
+          chatId: "聊天 ID",
+          botTokenHelp: "来自 BotFather 的机器人令牌。留空保留当前令牌。",
+          botToken: "机器人令牌",
+          rocketUrlHelp: "填写 Rocket.Chat 服务器的 HTTPS 基础地址，省略 Webhook 路径。更换服务器时需输入新令牌。",
+          rocketUrl: "Rocket.Chat HTTPS 地址",
+          roomHelp: "Rocket.Chat 内部房间 ID。令牌所属用户须有上传文件权限。",
+          room: "房间 ID",
+          userHelp: "令牌所属 Rocket.Chat 用户的内部 ID。请勿使用用户名。",
+          user: "用户 ID",
+          rocketTokenHelp: "Rocket.Chat REST API 令牌。留空保留。更换服务器或用户时需输入新令牌。",
+          rocketToken: "Rocket.Chat 令牌",
+          keepReport: "留空保留密钥。更换 Rocket.Chat 服务器时请重新输入令牌。",
+          json: "JSON Webhook",
+          webhookHelp: "JSON 接收端或 Rocket.Chat 入站 Webhook 的完整 HTTPS 地址。留空保留。",
+          headersHelp: "请求头为 JSON 对象。更改地址后请重新输入或用 {} 清空。",
+          headers: "附加 JSON 请求头",
+          keepAlert: "留空保留密钥。更改 JSON Webhook 地址后请重新输入请求头或用 {} 清空。",
+          storage: "浏览器存储不可用。",
+          forget: "无法删除登录记录。请清除浏览器站点数据。",
+          denied: "CPA 拒绝了管理密钥。请重新输入。",
+          confirmLogout: "放弃更改并退出登录？",
+          missing: "未设置后台密钥。",
+          environment: "使用 CPA 服务环境中的密钥。",
+          stored: "使用插件设置中保存的密钥。",
+          connectionError: "无法读取连接设置。",
+          backgroundHint: "要启用后台监控和报告，请打开设置并保存 CPA 管理密钥。",
+          cpaError: "无法读取 CPA 连接设置。",
+          saving: "正在保存…",
+          resetDone: "连接已重置。",
+          verified: "连接已验证并保存。",
+          confirmReset: "重置已保存的后台地址和密钥？",
+          dirty: "有未保存的更改。",
+          testing: "正在测试…",
+          accounts: "找到的账号",
+          accepted: "Webhook 已接收消息。请检查聊天。",
+          partial: "Webhook 仅接收了部分消息。",
+          failed: "Webhook 拒绝了消息。",
+          testError: "无法开始测试。",
+          busy: "正在发送报告。",
+          enableFirst: "请先启用聊天并保存报告。",
+          saveFirst: "请先保存此聊天。",
+          sendHelp: "立即向此聊天发送最新 PNG 报告，计划不变。",
+          sending: "正在刷新配额并发送 PNG 报告…",
+          sentNoData: "报告已发送，账号数据获取失败。",
+          sent: "PNG 报告已发送。",
+          sendError: "发送失败。",
+          toggle: "发送到 {name}",
+          sendNow: "立即发送到 {name}",
+          chatSettings: "聊天设置",
+          recipientSettings: "接收人设置",
+          keep: "留空保留",
+          cronError: "Cron 需五个字段，不含秒和 TZ=。",
+          fixCron: "请修正 Cron 计划。",
+          headerError: "请求头必须是 JSON 对象。",
+          loginWarning: "已登录，但浏览器无法保存密钥。",
+          readError: "无法加载设置。",
+          secure: "请使用 HTTPS 或 localhost 来记住登录。",
+          restoreError: "无法恢复登录。请重新输入密钥。",
+          blocked: "浏览器禁止保存登录。",
+          quotaError: "请检查剩余配额阈值。",
+          reportsSaved: "报告已保存。",
+          saved: "设置已保存。",
+          reportsFailed: "报告保存失败。",
+          saveFailed: "设置保存失败。",
+          disabled: "聊天已停用",
+          scheduleOff: "计划已停用",
+          afterSave: "保存后可用",
+          noNext: "没有计划运行",
+          loading: "正在加载报告设置…",
+          reportsError: "无法加载报告设置。",
+          language: "语言",
+          auto: "自动",
+          languageHelp: "自动跟随 CPA 或浏览器。",
+          empty: "暂无接收人",
+          noAccounts: "未找到账号。",
+          accountError: "无法读取账号。",
+          checkConnection: "请检查 CPA 密钥、协议和端口。",
+          authError: "请检查房间 ID、用户 ID 和令牌。",
+          botError: "请检查聊天 ID 和机器人令牌。",
+          checkChat: "重试前请检查聊天。",
+          dataError: "请检查数据目录权限。",
+          timeout: "发送超时。",
+          unavailable: "接收人不可用。",
+          reloadRecipients: "请刷新列表并检查接收人。",
+          invalidName: "请输入接收人名称。",
+          invalidPort: "请输入 1 至 65535 的端口号。",
+          invalidAddress: "使用 HTTP 或 HTTPS 地址，不含路径、查询或凭据。",
+          localOnly: "使用 localhost、回环地址或已配置的 CPA 地址。若 CPA 地址已更改，请重新运行 install.sh。",
+          invalidThreshold: "请检查错误阈值和时间窗口。两者必须为正数。",
+          configSize: "设置超过 1 MiB 限制。",
+          serviceUnavailable: "服务不可用，请稍后重试。",
+          invalidBody: "请求数据无效。",
+          partCount: "已接收部分数",
+          badReply: "接收端返回了无效响应。",
+          rejected: "接收端拒绝了消息。",
+          deliveryCancelled: "发送已取消。",
+          limit: "请求过多。",
+        },
+        'zh-TW': {
+          settings: "設定",
+          logout: "登出",
+          connection: "連線至 CPA",
+          keyHelp: "輸入 CLIProxyAPI 管理金鑰。登入後可在設定中啟用背景使用。",
+          key: "CLIProxyAPI 管理金鑰",
+          connectHelp: "驗證金鑰並載入警示和報告設定，不傳送訊息。",
+          connect: "連線",
+          rememberHelp: "在此瀏覽器保持登入，直到登出。僅限個人裝置。背景金鑰需另行設定。",
+          remember: "在此裝置記住我",
+          title: "帳號通知",
+          subtitle: "設定警示規則和報告排程。",
+          saveAlertsHelp: "儲存警示門檻及收件者。報告需另行儲存。",
+          saveAlerts: "儲存警示",
+          saveReportsHelp: "儲存聊天室、排程和排程開關。報告將依排程傳送。",
+          saveReports: "儲存報告",
+          alertsHelp: "檢視警示門檻和收件者。切換分頁會保留兩邊的草稿。",
+          alerts: "警示",
+          reportsHelp: "檢視報告排程、聊天室和下次傳送時間。",
+          reports: "PNG 報告",
+          thresholds: "錯誤與配額",
+          thresholdHelp: "時間範圍內單一帳號觸發警示所需的錯誤次數，例如 5 次。",
+          threshold: "錯誤門檻",
+          windowHelp: "依帳號統計最近幾秒的錯誤。600 秒即 10 分鐘。",
+          window: "時間範圍（秒）",
+          quotaHelp: "用逗號分隔最多 10 個不重複的 0 至 100 整數。剩餘配額降至門檻時發出警示。留空停用。",
+          quota: "剩餘配額門檻 (%)",
+          modelPause: "帳號中任一模型暫停時會另行發出警示。",
+          recipients: "警示收件者",
+          addHelp: "儲存後新收件者開始接收警示。",
+          add: "新增收件者",
+          recipient: "收件者",
+          channel: "管道",
+          actions: "操作",
+          testHint: "儲存收件者後即可測試傳送。",
+          reloadHelp: "重新載入報告設定，不傳送訊息。",
+          reload: "重新載入",
+          schedule: "依排程傳送",
+          refresh: "傳送前會更新已啟用帳號的配額。",
+          scheduleHelp: "儲存後為啟用的聊天室開啟排程。關閉排程後仍可手動傳送。",
+          chats: "報告聊天室",
+          addChatHelp: "新增有獨立報告排程的聊天室。",
+          addChat: "新增聊天室",
+          chat: "聊天室",
+          timing: "排程",
+          next: "下次執行",
+          zoneNote: "下次執行時間依各聊天室的時區顯示。",
+          toggleHelp: "啟用或暫停此聊天室的傳送。儲存報告後生效。",
+          edit: "編輯",
+          editHelp: "編輯收件者。套用後請在分頁儲存。",
+          test: "測試傳送",
+          testHelp: "傳送包含可見帳號清單的測試訊息。請先儲存收件者，再到聊天室確認。",
+          remove: "移除",
+          removeHelp: "儲存後從清單移除收件者。",
+          connectionNote: "面板關閉後，外掛需要管理金鑰來讀取帳號和配額。網址和金鑰儲存在安裝時選取的資料目錄下的 connection.json 檔案中。",
+          urlHelp: "使用 CPA 設定中的伺服器位址或回送位址，包含通訊協定與連接埠，省略 /v0/management。安裝程式會自動偵測。",
+          url: "管理 API 網址",
+          useKeyHelp: "驗證帳號存取權限，並將登入金鑰儲存到伺服器。",
+          useKey: "使用登入金鑰",
+          otherKeyHelp: "輸入用於背景請求的其他 CPA 管理金鑰。",
+          otherKey: "其他管理金鑰",
+          verifyHelp: "管理 API 驗證成功後取代已儲存的金鑰。",
+          verify: "驗證並儲存",
+          resetHelp: "移除已儲存的網址和金鑰，恢復 CPA 服務預設值。",
+          reset: "重設連線",
+          closeHelp: "關閉並清空金鑰欄位。",
+          close: "關閉",
+          cancelHelp: "捨棄本次編輯。",
+          cancel: "取消",
+          applyHelp: "更新草稿。在分頁儲存後送至伺服器。",
+          apply: "套用",
+          nameHelp: "收件者顯示名稱，不影響聊天室或機器人名稱。",
+          name: "名稱",
+          typeHelp: "選擇傳送方式以顯示對應欄位。",
+          type: "類型",
+          cronHelp: "分鐘、小時、日、月、星期。例如 0 9 * * 1-5 表示所選時區週一至週五 09:00。",
+          cron: "Cron 排程",
+          zoneHelp: "排程和報告時間使用的時區，例如 Europe/Moscow 或 UTC。",
+          zone: "IANA 時區",
+          chatIdHelp: "Telegram 目標聊天室 ID，群組 ID 通常為負數。請允許機器人發言。",
+          chatId: "聊天室 ID",
+          botTokenHelp: "來自 BotFather 的機器人權杖。留空保留目前的權杖。",
+          botToken: "機器人權杖",
+          rocketUrlHelp: "填入 Rocket.Chat 伺服器的 HTTPS 基底網址，省略 Webhook 路徑。更換伺服器時需輸入新權杖。",
+          rocketUrl: "Rocket.Chat HTTPS 網址",
+          roomHelp: "Rocket.Chat 內部房間 ID。權杖擁有者須有上傳檔案權限。",
+          room: "房間 ID",
+          userHelp: "權杖所屬 Rocket.Chat 使用者的內部 ID。請勿使用使用者名稱。",
+          user: "使用者 ID",
+          rocketTokenHelp: "Rocket.Chat REST API 權杖。留空保留。更換伺服器或使用者時需輸入新權杖。",
+          rocketToken: "Rocket.Chat 權杖",
+          keepReport: "留空保留機密資料。變更 Rocket.Chat 伺服器時請重新輸入權杖。",
+          json: "JSON Webhook",
+          webhookHelp: "JSON 接收端或 Rocket.Chat 傳入 Webhook 的完整 HTTPS 網址。留空保留。",
+          headersHelp: "請求標頭為 JSON 物件。變更網址後請重新輸入或用 {} 清空。",
+          headers: "附加 JSON 標頭",
+          keepAlert: "留空保留機密資料。變更 JSON Webhook 網址後請重新輸入標頭或用 {} 清空。",
+          storage: "瀏覽器儲存空間無法使用。",
+          forget: "無法刪除登入記錄。請清除瀏覽器網站資料。",
+          denied: "CPA 拒絕了管理金鑰。請重新輸入。",
+          confirmLogout: "捨棄變更並登出？",
+          missing: "未設定背景金鑰。",
+          environment: "使用 CPA 服務環境中的金鑰。",
+          stored: "使用外掛設定中儲存的金鑰。",
+          connectionError: "無法讀取連線設定。",
+          backgroundHint: "若要啟用背景監控和報告，請開啟設定並儲存 CPA 管理金鑰。",
+          cpaError: "無法讀取 CPA 連線設定。",
+          saving: "正在儲存…",
+          resetDone: "連線已重設。",
+          verified: "連線已驗證並儲存。",
+          confirmReset: "重設已儲存的背景網址和金鑰？",
+          dirty: "有未儲存的變更。",
+          testing: "正在測試…",
+          accounts: "找到的帳號",
+          accepted: "Webhook 已接收訊息。請檢查聊天室。",
+          partial: "Webhook 僅接收部分訊息。",
+          failed: "Webhook 拒絕了訊息。",
+          testError: "無法開始測試。",
+          busy: "正在傳送報告。",
+          enableFirst: "請先啟用聊天室並儲存報告。",
+          saveFirst: "請先儲存此聊天室。",
+          sendHelp: "立即向此聊天室傳送最新 PNG 報告，排程不變。",
+          sending: "正在更新配額並傳送 PNG 報告…",
+          sentNoData: "報告已傳送，帳號資料取得失敗。",
+          sent: "PNG 報告已傳送。",
+          sendError: "傳送失敗。",
+          toggle: "傳送至 {name}",
+          sendNow: "立即傳送至 {name}",
+          chatSettings: "聊天室設定",
+          recipientSettings: "收件者設定",
+          keep: "留空保留",
+          cronError: "Cron 需五個欄位，不含秒和 TZ=。",
+          fixCron: "請修正 Cron 排程。",
+          headerError: "標頭必須是 JSON 物件。",
+          loginWarning: "已登入，但瀏覽器無法儲存金鑰。",
+          readError: "無法載入設定。",
+          secure: "請使用 HTTPS 或 localhost 來記住登入。",
+          restoreError: "無法恢復登入。請重新輸入金鑰。",
+          blocked: "瀏覽器禁止儲存登入資訊。",
+          quotaError: "請檢查剩餘配額門檻。",
+          reportsSaved: "報告已儲存。",
+          saved: "設定已儲存。",
+          reportsFailed: "報告儲存失敗。",
+          saveFailed: "設定儲存失敗。",
+          disabled: "聊天室已停用",
+          scheduleOff: "排程已停用",
+          afterSave: "儲存後可用",
+          noNext: "沒有預定執行",
+          loading: "正在載入報告設定…",
+          reportsError: "無法載入報告設定。",
+          language: "語言",
+          auto: "自動",
+          languageHelp: "自動跟隨 CPA 或瀏覽器。",
+          empty: "尚無收件者",
+          noAccounts: "找不到帳號。",
+          accountError: "無法讀取帳號。",
+          checkConnection: "請檢查 CPA 金鑰、通訊協定和連接埠。",
+          authError: "請檢查房間 ID、使用者 ID 和權杖。",
+          botError: "請檢查聊天室 ID 和機器人權杖。",
+          checkChat: "重試前請檢查聊天室。",
+          dataError: "請檢查資料目錄權限。",
+          timeout: "傳送逾時。",
+          unavailable: "收件者無法使用。",
+          reloadRecipients: "請重新整理清單並檢查收件者。",
+          invalidName: "請輸入收件者名稱。",
+          invalidPort: "請輸入 1 至 65535 的連接埠號碼。",
+          invalidAddress: "請使用 HTTP 或 HTTPS 網址，不含路徑、查詢或憑證。",
+          localOnly: "使用 localhost、回送位址或設定的 CPA 位址。若 CPA 位址變更，請重新執行 install.sh。",
+          invalidThreshold: "請檢查錯誤門檻和時間範圍。兩者必須為正數。",
+          configSize: "設定超過 1 MiB 限制。",
+          serviceUnavailable: "服務無法使用，請稍後再試。",
+          invalidBody: "請求資料無效。",
+          partCount: "已接收部分數",
+          badReply: "接收端傳回無效回應。",
+          rejected: "接收端拒絕了訊息。",
+          deliveryCancelled: "傳送已取消。",
+          limit: "請求過多。",
+        },
+        'vi': {
+          settings: "Cài đặt",
+          logout: "Đăng xuất",
+          connection: "Kết nối CPA",
+          keyHelp: "Nhập khóa quản trị CLIProxyAPI. Sau khi đăng nhập, mở Cài đặt để dùng khóa cho tác vụ nền.",
+          key: "Khóa quản trị CLIProxyAPI",
+          connectHelp: "Kiểm tra khóa và tải cài đặt cảnh báo, báo cáo mà không gửi tin nhắn.",
+          connect: "Kết nối",
+          rememberHelp: "Duy trì đăng nhập đến khi đăng xuất. Chỉ dùng trên thiết bị cá nhân. Cấu hình riêng khóa chạy nền.",
+          remember: "Ghi nhớ tôi trên thiết bị này",
+          title: "Thông báo tài khoản",
+          subtitle: "Cấu hình quy tắc cảnh báo và lịch báo cáo.",
+          saveAlertsHelp: "Lưu ngưỡng và người nhận cảnh báo. Lưu báo cáo riêng.",
+          saveAlerts: "Lưu cảnh báo",
+          saveReportsHelp: "Lưu cuộc trò chuyện, lịch và trạng thái bật lịch. Báo cáo sẽ được gửi theo lịch.",
+          saveReports: "Lưu báo cáo",
+          alertsHelp: "Xem ngưỡng và người nhận cảnh báo. Chuyển thẻ vẫn giữ cả hai bản nháp.",
+          alerts: "Cảnh báo",
+          reportsHelp: "Xem lịch báo cáo, cuộc trò chuyện và lần chạy tiếp theo.",
+          reports: "Báo cáo PNG",
+          thresholds: "Lỗi và hạn mức",
+          thresholdHelp: "Số lỗi của một tài khoản trong khoảng thời gian để kích hoạt cảnh báo, ví dụ 5.",
+          threshold: "Ngưỡng lỗi",
+          windowHelp: "Đếm lỗi từng tài khoản trong N giây vừa qua. 600 giây là 10 phút.",
+          window: "Khoảng thời gian (giây)",
+          quotaHelp: "Nhập tối đa 10 số nguyên khác nhau từ 0 đến 100, cách nhau bằng dấu phẩy. Cảnh báo khi hạn mức còn lại giảm qua ngưỡng. Để trống để tắt.",
+          quota: "Ngưỡng hạn mức còn lại (%)",
+          modelPause: "Bạn sẽ nhận cảnh báo riêng khi có mô hình của tài khoản tạm dừng.",
+          recipients: "Người nhận cảnh báo",
+          addHelp: "Người nhận mới sẽ nhận cảnh báo sau khi lưu.",
+          add: "Thêm người nhận",
+          recipient: "Người nhận",
+          channel: "Kênh",
+          actions: "Thao tác",
+          testHint: "Lưu người nhận trước khi thử gửi.",
+          reloadHelp: "Tải lại cài đặt báo cáo mà không gửi tin nhắn.",
+          reload: "Tải lại",
+          schedule: "Gửi theo lịch",
+          refresh: "Hạn mức các tài khoản đang bật được cập nhật trước khi gửi.",
+          scheduleHelp: "Lưu để bật lịch cho cuộc trò chuyện đang hoạt động. Bạn vẫn có thể gửi thủ công khi tắt lịch.",
+          chats: "Cuộc trò chuyện nhận báo cáo",
+          addChatHelp: "Thêm cuộc trò chuyện có lịch báo cáo riêng.",
+          addChat: "Thêm cuộc trò chuyện",
+          chat: "Cuộc trò chuyện",
+          timing: "Lịch",
+          next: "Lần chạy tới",
+          zoneNote: "Lần chạy tới hiển thị theo múi giờ của từng cuộc trò chuyện.",
+          toggleHelp: "Bật hoặc tạm dừng gửi đến đây. Lưu báo cáo để áp dụng.",
+          edit: "Chỉnh sửa",
+          editHelp: "Sửa người nhận. Sau khi áp dụng, lưu thay đổi trên thẻ.",
+          test: "Thử gửi",
+          testHelp: "Gửi thử danh sách tài khoản hiển thị. Lưu người nhận trước rồi kiểm tra tin nhắn.",
+          remove: "Xóa",
+          removeHelp: "Xóa người nhận khỏi danh sách sau khi lưu.",
+          connectionNote: "Khi bảng điều khiển đóng, plugin cần khóa quản trị để đọc tài khoản và hạn mức. Địa chỉ và khóa được lưu trong connection.json tại thư mục dữ liệu đã chọn lúc cài đặt.",
+          urlHelp: "Nhập địa chỉ máy chủ CPA đã cấu hình hoặc loopback, kèm giao thức và cổng. Bỏ /v0/management. Trình cài đặt tự phát hiện địa chỉ.",
+          url: "URL API quản trị",
+          useKeyHelp: "Kiểm tra quyền truy cập tài khoản và lưu khóa đăng nhập trên máy chủ.",
+          useKey: "Dùng khóa đăng nhập",
+          otherKeyHelp: "Nhập khóa quản trị CPA khác cho yêu cầu nền.",
+          otherKey: "Khóa quản trị khác",
+          verifyHelp: "Chỉ thay khóa đã lưu sau khi API quản trị xác minh thành công.",
+          verify: "Xác minh và lưu",
+          resetHelp: "Xóa địa chỉ và khóa đã lưu để dùng mặc định của dịch vụ CPA.",
+          reset: "Đặt lại kết nối",
+          closeHelp: "Đóng và xóa nội dung ô khóa.",
+          close: "Đóng",
+          cancelHelp: "Bỏ thay đổi trong lần sửa này.",
+          cancel: "Hủy",
+          applyHelp: "Cập nhật bản nháp. Lưu trên thẻ để gửi đến máy chủ.",
+          apply: "Áp dụng",
+          nameHelp: "Tên hiển thị của người nhận. Tên cuộc trò chuyện hoặc bot vẫn giữ nguyên.",
+          name: "Tên",
+          typeHelp: "Chọn cách gửi để xem các trường bắt buộc.",
+          type: "Loại",
+          cronHelp: "Phút, giờ, ngày trong tháng, tháng, thứ. Ví dụ 0 9 * * 1-5 chạy lúc 09:00 từ thứ Hai đến thứ Sáu theo múi giờ đã chọn.",
+          cron: "Lịch cron",
+          zoneHelp: "Múi giờ cho lịch và báo cáo, ví dụ Europe/Moscow hoặc UTC.",
+          zone: "Múi giờ IANA",
+          chatIdHelp: "ID cuộc trò chuyện Telegram. ID nhóm thường âm. Cho phép bot gửi tin nhắn.",
+          chatId: "ID cuộc trò chuyện",
+          botTokenHelp: "Token bot từ BotFather. Để trống để giữ token hiện tại.",
+          botToken: "Token bot",
+          rocketUrlHelp: "URL HTTPS gốc của Rocket.Chat, bỏ đường dẫn webhook. Nhập token mới khi đổi máy chủ.",
+          rocketUrl: "URL HTTPS Rocket.Chat",
+          roomHelp: "ID phòng nội bộ Rocket.Chat. Chủ token phải có quyền tải tệp lên phòng.",
+          room: "ID phòng",
+          userHelp: "ID nội bộ của chủ token Rocket.Chat. Không dùng tên đăng nhập.",
+          user: "ID người dùng",
+          rocketTokenHelp: "Token REST API Rocket.Chat. Để trống để giữ. Nhập token mới khi đổi máy chủ hoặc người dùng.",
+          rocketToken: "Token Rocket.Chat",
+          keepReport: "Để trống để giữ bí mật hiện tại. Nhập lại token nếu đổi máy chủ Rocket.Chat.",
+          json: "Webhook JSON",
+          webhookHelp: "URL HTTPS đầy đủ của điểm nhận JSON hoặc webhook đến của Rocket.Chat. Để trống để giữ.",
+          headersHelp: "Tiêu đề yêu cầu dạng đối tượng JSON. Nếu đổi URL, nhập lại hoặc dùng {} để xóa.",
+          headers: "Tiêu đề JSON bổ sung",
+          keepAlert: "Để trống để giữ bí mật hiện tại. Khi đổi URL webhook JSON, nhập lại tiêu đề hoặc dùng {} để xóa.",
+          storage: "Bộ nhớ trình duyệt không khả dụng.",
+          forget: "Không xóa được đăng nhập. Hãy xóa dữ liệu trang web.",
+          denied: "CPA từ chối khóa quản trị. Hãy nhập lại.",
+          confirmLogout: "Đăng xuất mà không lưu thay đổi?",
+          missing: "Chưa đặt khóa chạy nền.",
+          environment: "Đang dùng khóa từ môi trường dịch vụ CPA.",
+          stored: "Đang dùng khóa trong cài đặt plugin.",
+          connectionError: "Không đọc được cài đặt kết nối.",
+          backgroundHint: "Mở Cài đặt và lưu khóa quản trị CPA để bật theo dõi nền và báo cáo.",
+          cpaError: "Không đọc được cài đặt kết nối CPA.",
+          saving: "Đang lưu…",
+          resetDone: "Đã đặt lại kết nối.",
+          verified: "Đã xác minh và lưu kết nối.",
+          confirmReset: "Đặt lại địa chỉ và khóa chạy nền đã lưu?",
+          dirty: "Có thay đổi chưa lưu.",
+          testing: "Đang kiểm tra…",
+          accounts: "Tài khoản tìm thấy",
+          accepted: "Webhook đã nhận tin nhắn. Kiểm tra cuộc trò chuyện.",
+          partial: "Webhook chỉ nhận một phần tin nhắn.",
+          failed: "Webhook từ chối tin nhắn.",
+          testError: "Không thể bắt đầu kiểm tra.",
+          busy: "Đang gửi báo cáo.",
+          enableFirst: "Bật cuộc trò chuyện và lưu báo cáo trước.",
+          saveFirst: "Lưu cuộc trò chuyện này trước.",
+          sendHelp: "Gửi ngay báo cáo PNG mới vào đây mà không đổi lịch.",
+          sending: "Đang cập nhật hạn mức và gửi báo cáo PNG…",
+          sentNoData: "Đã gửi báo cáo nhưng không lấy được dữ liệu tài khoản.",
+          sent: "Đã gửi báo cáo PNG.",
+          sendError: "Gửi thất bại.",
+          toggle: "Gửi tới {name}",
+          sendNow: "Gửi ngay tới {name}",
+          chatSettings: "Cài đặt cuộc trò chuyện",
+          recipientSettings: "Cài đặt người nhận",
+          keep: "Để trống để giữ",
+          cronError: "Dùng 5 trường cron, bỏ giây và TZ=.",
+          fixCron: "Sửa lịch cron.",
+          headerError: "Tiêu đề phải là đối tượng JSON.",
+          loginWarning: "Đã đăng nhập nhưng trình duyệt không lưu được khóa.",
+          readError: "Không tải được cài đặt.",
+          secure: "Dùng HTTPS hoặc localhost để ghi nhớ đăng nhập.",
+          restoreError: "Không thể khôi phục đăng nhập. Hãy nhập lại khóa.",
+          blocked: "Trình duyệt chặn lưu đăng nhập.",
+          quotaError: "Kiểm tra ngưỡng hạn mức còn lại.",
+          reportsSaved: "Đã lưu báo cáo.",
+          saved: "Đã lưu cài đặt.",
+          reportsFailed: "Không lưu được báo cáo.",
+          saveFailed: "Không lưu được cài đặt.",
+          disabled: "Đã tắt cuộc trò chuyện",
+          scheduleOff: "Đã tắt lịch",
+          afterSave: "Có sau khi lưu",
+          noNext: "Chưa có lịch chạy",
+          loading: "Đang tải cài đặt báo cáo…",
+          reportsError: "Không tải được cài đặt báo cáo.",
+          language: "Ngôn ngữ",
+          auto: "Tự động",
+          languageHelp: "Tự động theo CPA hoặc trình duyệt.",
+          empty: "Chưa có người nhận",
+          noAccounts: "Không tìm thấy tài khoản.",
+          accountError: "Không đọc được tài khoản.",
+          checkConnection: "Kiểm tra khóa CPA, giao thức và cổng.",
+          authError: "Kiểm tra ID phòng, ID người dùng và token.",
+          botError: "Kiểm tra ID cuộc trò chuyện và token bot.",
+          checkChat: "Kiểm tra cuộc trò chuyện trước khi thử lại.",
+          dataError: "Kiểm tra quyền thư mục dữ liệu.",
+          timeout: "Gửi quá thời gian chờ.",
+          unavailable: "Người nhận không khả dụng.",
+          reloadRecipients: "Tải lại danh sách và kiểm tra người nhận.",
+          invalidName: "Nhập tên người nhận.",
+          invalidPort: "Nhập cổng từ 1 đến 65535.",
+          invalidAddress: "Dùng địa chỉ HTTP hoặc HTTPS không có đường dẫn, truy vấn hay thông tin đăng nhập.",
+          localOnly: "Dùng localhost, loopback hoặc địa chỉ CPA đã cấu hình. Chạy lại install.sh nếu địa chỉ CPA thay đổi.",
+          invalidThreshold: "Kiểm tra ngưỡng lỗi và khoảng thời gian. Cả hai phải dương.",
+          configSize: "Cài đặt vượt giới hạn 1 MiB.",
+          serviceUnavailable: "Dịch vụ không khả dụng. Vui lòng thử lại sau.",
+          invalidBody: "Dữ liệu yêu cầu không hợp lệ.",
+          partCount: "Số phần đã nhận",
+          badReply: "Phản hồi từ người nhận không hợp lệ.",
+          rejected: "Người nhận từ chối tin nhắn.",
+          deliveryCancelled: "Đã hủy gửi.",
+          limit: "Quá nhiều yêu cầu.",
+        },
+        'ko': {
+          settings: "설정",
+          logout: "로그아웃",
+          connection: "CPA 연결",
+          keyHelp: "CLIProxyAPI 관리 키를 입력하세요. 백그라운드에서도 사용하려면 로그인한 후 설정을 여세요.",
+          key: "CLIProxyAPI 관리 키",
+          connectHelp: "메시지 전송 없이 키를 확인하고 알림 및 보고서 설정을 불러옵니다.",
+          connect: "연결",
+          rememberHelp: "로그아웃할 때까지 이 브라우저에서 로그인 상태를 유지합니다. 개인 기기에서만 사용하세요. 백그라운드 키는 따로 설정하세요.",
+          remember: "이 기기에서 로그인 유지",
+          title: "계정 알림",
+          subtitle: "알림 규칙과 보고서 일정을 설정하세요.",
+          saveAlertsHelp: "알림 기준과 수신자를 저장합니다. 보고서는 따로 저장하세요.",
+          saveAlerts: "알림 저장",
+          saveReportsHelp: "채팅, 일정, 예약 상태를 저장합니다. 저장한 일정에 따라 보고서를 보냅니다.",
+          saveReports: "보고서 저장",
+          alertsHelp: "알림 기준과 수신자를 봅니다. 탭을 바꿔도 양쪽 초안이 유지됩니다.",
+          alerts: "알림",
+          reportsHelp: "보고서 일정, 채팅, 다음 실행 시간을 봅니다.",
+          reports: "PNG 보고서",
+          thresholds: "오류 및 할당량",
+          thresholdHelp: "시간 범위 내 한 계정에서 알림을 발생시키는 오류 수입니다. 예를 들어 5회입니다.",
+          threshold: "오류 기준",
+          windowHelp: "계정별로 최근 몇 초 동안의 오류를 셉니다. 600초는 10분입니다.",
+          window: "시간 범위(초)",
+          quotaHelp: "0~100의 서로 다른 정수를 쉼표로 구분해 최대 10개 입력하세요. 잔여 할당량이 기준 아래로 내려가면 알립니다. 비워 두면 꺼집니다.",
+          quota: "잔여 할당량 기준(%)",
+          modelPause: "계정의 모델이 하나라도 일시 중지되면 별도 알림이 전송됩니다.",
+          recipients: "알림 수신자",
+          addHelp: "저장 후 새 수신자가 알림을 받습니다.",
+          add: "수신자 추가",
+          recipient: "수신자",
+          channel: "채널",
+          actions: "작업",
+          testHint: "수신자를 저장한 후 전송을 테스트하세요.",
+          reloadHelp: "메시지 전송 없이 보고서 설정을 다시 불러옵니다.",
+          reload: "다시 불러오기",
+          schedule: "예약 전송",
+          refresh: "전송 전에 활성 계정의 할당량을 새로 고칩니다.",
+          scheduleHelp: "저장하면 활성 채팅에 예약 전송이 적용됩니다. 예약을 꺼도 수동 전송은 가능합니다.",
+          chats: "보고서 채팅",
+          addChatHelp: "개별 보고서 일정이 있는 채팅을 추가합니다.",
+          addChat: "채팅 추가",
+          chat: "채팅",
+          timing: "일정",
+          next: "다음 실행",
+          zoneNote: "다음 실행 시간은 각 채팅의 시간대로 표시됩니다.",
+          toggleHelp: "이 채팅의 전송을 시작하거나 중단합니다. 적용하려면 보고서를 저장하세요.",
+          edit: "편집",
+          editHelp: "수신자를 편집합니다. 적용 후 탭에서 변경 사항을 저장하세요.",
+          test: "전송 테스트",
+          testHelp: "표시되는 계정 목록을 테스트 메시지로 보냅니다. 수신자를 먼저 저장하고 채팅을 확인하세요.",
+          remove: "삭제",
+          removeHelp: "저장하면 목록에서 수신자가 삭제됩니다.",
+          connectionNote: "패널이 닫혀 있을 때 계정과 할당량을 읽으려면 관리 키가 필요합니다. 주소와 키는 설치 시 선택한 데이터 디렉터리의 connection.json에 저장됩니다.",
+          urlHelp: "설치 시 자동 감지된 CPA 서버 주소 또는 루프백 주소에 프로토콜과 포트를 포함하세요. /v0/management는 제외하세요.",
+          url: "관리 API 주소",
+          useKeyHelp: "계정 접근을 확인하고 로그인 키를 서버에 저장합니다.",
+          useKey: "로그인 키 사용",
+          otherKeyHelp: "백그라운드 요청에 사용할 다른 CPA 관리 키를 입력하세요.",
+          otherKey: "다른 관리 키",
+          verifyHelp: "관리 API 검증에 성공하면 저장된 키를 바꿉니다.",
+          verify: "확인 및 저장",
+          resetHelp: "저장된 주소와 키를 삭제하고 CPA 서비스 기본값을 사용합니다.",
+          reset: "연결 초기화",
+          closeHelp: "창을 닫고 키 입력란을 비웁니다.",
+          close: "닫기",
+          cancelHelp: "이번 편집 내용을 취소합니다.",
+          cancel: "취소",
+          applyHelp: "초안을 갱신합니다. 서버에 보내려면 탭에서 저장하세요.",
+          apply: "적용",
+          nameHelp: "수신자 표시 이름입니다. 채팅 또는 봇의 이름은 유지됩니다.",
+          name: "이름",
+          typeHelp: "전송 방법을 선택하면 필요한 필드가 표시됩니다.",
+          type: "유형",
+          cronHelp: "분, 시, 일, 월, 요일 순입니다. 예를 들어 0 9 * * 1-5는 선택한 시간대 기준 평일 09:00에 실행됩니다.",
+          cron: "Cron 일정",
+          zoneHelp: "일정과 보고서에 사용할 시간대입니다. 예를 들어 Europe/Moscow 또는 UTC입니다.",
+          zone: "IANA 시간대",
+          chatIdHelp: "Telegram 채팅 ID입니다. 그룹 ID는 대개 음수입니다. 봇에 메시지 전송 권한을 주세요.",
+          chatId: "채팅 ID",
+          botTokenHelp: "BotFather에서 발급한 봇 토큰입니다. 비워 두면 기존 토큰을 유지합니다.",
+          botToken: "봇 토큰",
+          rocketUrlHelp: "웹훅 경로를 제외한 Rocket.Chat 서버의 기본 HTTPS 주소를 입력하세요. 서버를 바꾸면 새 토큰이 필요합니다.",
+          rocketUrl: "Rocket.Chat HTTPS 주소",
+          roomHelp: "Rocket.Chat 내부 방 ID입니다. 토큰 소유자에게 파일 업로드 권한이 있어야 합니다.",
+          room: "방 ID",
+          userHelp: "토큰을 소유한 Rocket.Chat 사용자의 내부 ID입니다. 사용자 이름은 사용할 수 없습니다.",
+          user: "사용자 ID",
+          rocketTokenHelp: "Rocket.Chat REST API 토큰입니다. 비워 두면 유지됩니다. 서버나 사용자를 바꾸면 새 토큰을 입력하세요.",
+          rocketToken: "Rocket.Chat 토큰",
+          keepReport: "비워 두면 기존 인증 정보가 유지됩니다. Rocket.Chat 서버 변경 시 토큰을 다시 입력하세요.",
+          json: "JSON 웹훅",
+          webhookHelp: "JSON 수신 주소 또는 Rocket.Chat 수신 웹훅의 전체 HTTPS 주소입니다. 비워 두면 유지됩니다.",
+          headersHelp: "요청 헤더를 JSON 객체로 입력하세요. URL을 바꾸면 다시 입력하거나 {}로 지우세요.",
+          headers: "추가 JSON 헤더",
+          keepAlert: "비워 두면 기존 인증 정보가 유지됩니다. JSON 웹훅 URL을 바꾸면 헤더를 다시 입력하거나 {}로 지우세요.",
+          storage: "브라우저 저장소를 사용할 수 없습니다.",
+          forget: "로그인 정보를 삭제하지 못했습니다. 사이트 데이터를 지우세요.",
+          denied: "CPA에서 관리 키를 거부했습니다. 다시 입력하세요.",
+          confirmLogout: "변경 사항을 저장하지 않고 로그아웃할까요?",
+          missing: "백그라운드 키가 없습니다.",
+          environment: "CPA 서비스 환경의 키를 사용합니다.",
+          stored: "플러그인 설정에 저장된 키를 사용합니다.",
+          connectionError: "연결 설정을 읽을 수 없습니다.",
+          backgroundHint: "백그라운드 모니터링과 보고서를 사용하려면 설정에서 CPA 관리 키를 저장하세요.",
+          cpaError: "CPA 연결 설정을 읽을 수 없습니다.",
+          saving: "저장 중…",
+          resetDone: "연결을 초기화했습니다.",
+          verified: "연결을 확인하고 저장했습니다.",
+          confirmReset: "저장한 백그라운드 주소와 키를 초기화할까요?",
+          dirty: "저장하지 않은 변경 사항이 있습니다.",
+          testing: "테스트 중…",
+          accounts: "찾은 계정",
+          accepted: "웹훅이 메시지를 받았습니다. 채팅을 확인하세요.",
+          partial: "웹훅이 메시지 일부만 받았습니다.",
+          failed: "웹훅이 메시지를 거부했습니다.",
+          testError: "테스트를 시작하지 못했습니다.",
+          busy: "보고서 전송 중입니다.",
+          enableFirst: "먼저 채팅을 켜고 보고서를 저장하세요.",
+          saveFirst: "먼저 이 채팅을 저장하세요.",
+          sendHelp: "일정을 바꾸지 않고 이 채팅에 최신 PNG 보고서를 바로 보냅니다.",
+          sending: "할당량 갱신 및 PNG 보고서 전송 중…",
+          sentNoData: "보고서를 보냈지만 계정 데이터를 가져오지 못했습니다.",
+          sent: "PNG 보고서를 보냈습니다.",
+          sendError: "전송 실패.",
+          toggle: "{name} 전송",
+          sendNow: "{name}에 지금 보내기",
+          chatSettings: "채팅 설정",
+          recipientSettings: "수신자 설정",
+          keep: "비워 두면 유지",
+          cronError: "초와 TZ= 없이 cron 필드 5개를 입력하세요.",
+          fixCron: "Cron 일정을 수정하세요.",
+          headerError: "헤더는 JSON 객체여야 합니다.",
+          loginWarning: "로그인했지만 브라우저에 키를 저장하지 못했습니다.",
+          readError: "설정을 불러오지 못했습니다.",
+          secure: "로그인 유지는 HTTPS 또는 localhost에서 가능합니다.",
+          restoreError: "로그인을 복원하지 못했습니다. 키를 다시 입력하세요.",
+          blocked: "브라우저가 로그인 저장을 차단했습니다.",
+          quotaError: "잔여 할당량 기준을 확인하세요.",
+          reportsSaved: "보고서를 저장했습니다.",
+          saved: "설정을 저장했습니다.",
+          reportsFailed: "보고서 저장 실패.",
+          saveFailed: "설정 저장 실패.",
+          disabled: "채팅 꺼짐",
+          scheduleOff: "예약 꺼짐",
+          afterSave: "저장 후 표시",
+          noNext: "예약 없음",
+          loading: "보고서 설정 불러오는 중…",
+          reportsError: "보고서 설정을 불러오지 못했습니다.",
+          language: "언어",
+          auto: "자동",
+          languageHelp: "자동은 CPA 또는 브라우저 언어를 따릅니다.",
+          empty: "수신자 없음",
+          noAccounts: "계정 없음.",
+          accountError: "계정을 읽을 수 없습니다.",
+          checkConnection: "CPA 키, 프로토콜, 포트를 확인하세요.",
+          authError: "방 ID, 사용자 ID 및 토큰을 확인하세요.",
+          botError: "채팅 ID 및 봇 토큰을 확인하세요.",
+          checkChat: "재시도 전에 채팅을 확인하세요.",
+          dataError: "데이터 디렉터리 권한을 확인하세요.",
+          timeout: "전송 시간 초과.",
+          unavailable: "수신자에 연결할 수 없습니다.",
+          reloadRecipients: "목록을 다시 불러오고 수신자를 확인하세요.",
+          invalidName: "수신자 이름을 입력하세요.",
+          invalidPort: "1~65535 사이의 포트를 입력하세요.",
+          invalidAddress: "경로, 쿼리, 인증 정보 없이 HTTP 또는 HTTPS 주소를 입력하세요.",
+          localOnly: "localhost, 루프백 또는 설정된 CPA 주소를 사용하세요. CPA 주소 변경 시 install.sh를 다시 실행하세요.",
+          invalidThreshold: "오류 기준과 시간 범위를 확인하세요. 모두 양수여야 합니다.",
+          configSize: "설정이 1 MiB 제한을 초과합니다.",
+          serviceUnavailable: "서비스를 사용할 수 없습니다. 나중에 다시 시도하세요.",
+          invalidBody: "잘못된 요청 데이터입니다.",
+          partCount: "수신한 부분 수",
+          badReply: "수신자의 응답이 잘못되었습니다.",
+          rejected: "수신자가 메시지를 거부했습니다.",
+          deliveryCancelled: "전송이 취소되었습니다.",
+          limit: "요청이 너무 많습니다.",
+        },
+        'tr': {
+          settings: "Ayarlar",
+          logout: "Çıkış yap",
+          connection: "CPA bağlantısı",
+          keyHelp: "CLIProxyAPI yönetim anahtarınızı girin. Arka planda kullanmak için giriş yaptıktan sonra Ayarlar'ı açın.",
+          key: "CLIProxyAPI yönetim anahtarı",
+          connectHelp: "Mesaj göndermeden anahtarı doğrular ve uyarı ile rapor ayarlarını yükler.",
+          connect: "Bağlan",
+          rememberHelp: "Çıkış yapana kadar oturumu açık tutar. Yalnızca kişisel cihazlarda kullanın. Arka plan anahtarı ayrı ayarlanır.",
+          remember: "Bu cihazda beni hatırla",
+          title: "Hesap bildirimleri",
+          subtitle: "Uyarı kurallarını ve rapor takvimini ayarlayın.",
+          saveAlertsHelp: "Uyarı eşiklerini ve alıcılarını kaydeder. Raporları ayrı kaydedin.",
+          saveAlerts: "Uyarıları kaydet",
+          saveReportsHelp: "Sohbetleri, zamanlamaları ve etkinlik durumunu kaydeder. Raporlar plana göre gönderilir.",
+          saveReports: "Raporları kaydet",
+          alertsHelp: "Uyarı eşiklerini ve alıcıları gösterir. Sekme değişince iki taslak da korunur.",
+          alerts: "Uyarılar",
+          reportsHelp: "Rapor zamanlamalarını, sohbetleri ve sonraki çalıştırmaları gösterir.",
+          reports: "PNG raporları",
+          thresholds: "Hatalar ve kotalar",
+          thresholdHelp: "Belirlenen sürede bir hesapta uyarıyı tetikleyen hata sayısı, örneğin 5.",
+          threshold: "Hata eşiği",
+          windowHelp: "Her hesap için son N saniyedeki hataları sayar. 600 saniye 10 dakikadır.",
+          window: "Süre (saniye)",
+          quotaHelp: "0 ile 100 arasında en fazla 10 farklı tam sayıyı virgülle ayırın. Kalan kota eşiğin altına düşünce uyarı gönderilir. Kapatmak için boş bırakın.",
+          quota: "Kalan kota eşikleri (%)",
+          modelPause: "Bir hesaptaki herhangi bir model duraklarsa ayrı bir uyarı alırsınız.",
+          recipients: "Uyarı alıcıları",
+          addHelp: "Yeni alıcı kaydettikten sonra uyarı almaya başlar.",
+          add: "Alıcı ekle",
+          recipient: "Alıcı",
+          channel: "Kanal",
+          actions: "İşlemler",
+          testHint: "Gönderimi sınamadan önce alıcıyı kaydedin.",
+          reloadHelp: "Mesaj göndermeden rapor ayarlarını yeniden yükler.",
+          reload: "Yeniden yükle",
+          schedule: "Zamanlanmış gönderim",
+          refresh: "Gönderimden önce etkin hesapların kotaları yenilenir.",
+          scheduleHelp: "Etkin sohbetlerin zamanlamasını başlatmak için kaydedin. Zamanlama kapalıyken de elle gönderebilirsiniz.",
+          chats: "Rapor sohbetleri",
+          addChatHelp: "Kendi rapor takvimi olan bir sohbet ekler.",
+          addChat: "Sohbet ekle",
+          chat: "Sohbet",
+          timing: "Zamanlama",
+          next: "Sonraki çalıştırma",
+          zoneNote: "Sonraki çalıştırma saati sohbetin saat diliminde gösterilir.",
+          toggleHelp: "Bu sohbete gönderimi başlatır veya duraklatır. Uygulamak için raporları kaydedin.",
+          edit: "Düzenle",
+          editHelp: "Alıcıyı düzenler. Uyguladıktan sonra sekmede kaydedin.",
+          test: "Gönderimi sına",
+          testHelp: "Görünen hesap listesini test mesajı olarak gönderir. Önce alıcıyı kaydedin, ardından sohbeti kontrol edin.",
+          remove: "Kaldır",
+          removeHelp: "Kaydedince alıcıyı listeden kaldırır.",
+          connectionNote: "Panel kapalıyken hesapları ve kotaları okumak için yönetim anahtarı gerekir. Adres ve anahtar kurulumda seçilen veri dizinindeki connection.json dosyasına kaydedilir.",
+          urlHelp: "CPA yapılandırmasındaki sunucu veya loopback adresini protokol ve portla girin. /v0/management yolunu eklemeyin. Kurulum adresi otomatik algılar.",
+          url: "Yönetim API adresi",
+          useKeyHelp: "Hesaplara erişimi doğrular ve giriş anahtarını sunucuya kaydeder.",
+          useKey: "Giriş anahtarını kullan",
+          otherKeyHelp: "Arka plan istekleri için farklı bir CPA yönetim anahtarı girin.",
+          otherKey: "Diğer yönetim anahtarı",
+          verifyHelp: "Yönetim API'si doğrularsa kayıtlı anahtarı değiştirir.",
+          verify: "Doğrula ve kaydet",
+          resetHelp: "Kayıtlı adres ve anahtarı silip CPA hizmetinin varsayılanlarını kullanır.",
+          reset: "Bağlantıyı sıfırla",
+          closeHelp: "Pencereyi kapatır ve anahtar alanını temizler.",
+          close: "Kapat",
+          cancelHelp: "Bu düzenlemedeki değişiklikleri iptal eder.",
+          cancel: "İptal",
+          applyHelp: "Taslağı günceller. Sunucuya göndermek için sekmede kaydedin.",
+          apply: "Uygula",
+          nameHelp: "Alıcıya ait görünen ad. Sohbet veya bot adı değişmez.",
+          name: "Ad",
+          typeHelp: "Gerekli alanları görmek için gönderim yöntemini seçin.",
+          type: "Tür",
+          cronHelp: "Dakika, saat, ayın günü, ay, haftanın günü. Örneğin 0 9 * * 1-5 seçili saat diliminde hafta içi 09:00'da çalışır.",
+          cron: "Cron zamanlaması",
+          zoneHelp: "Zamanlama ve raporda kullanılacak saat dilimi, örneğin Europe/Moscow veya UTC.",
+          zone: "IANA saat dilimi",
+          chatIdHelp: "Telegram sohbet kimliği. Grup kimlikleri genellikle negatiftir. Bota yazma izni verin.",
+          chatId: "Sohbet kimliği",
+          botTokenHelp: "BotFather'dan alınan bot belirteci. Mevcut belirteci korumak için boş bırakın.",
+          botToken: "Bot belirteci",
+          rocketUrlHelp: "Webhook yolunu eklemeden Rocket.Chat sunucusunun temel HTTPS adresini girin. Sunucu değişirse yeni belirteç gerekir.",
+          rocketUrl: "Rocket.Chat HTTPS adresi",
+          roomHelp: "Rocket.Chat dahili oda kimliği. Belirteç sahibinin bu odaya dosya yükleme izni olmalıdır.",
+          room: "Oda kimliği",
+          userHelp: "Belirteç sahibinin Rocket.Chat dahili kimliği. Kullanıcı adı girmeyin.",
+          user: "Kullanıcı kimliği",
+          rocketTokenHelp: "Rocket.Chat REST API belirteci. Korumak için boş bırakın. Sunucu veya kullanıcı değişirse yenisini girin.",
+          rocketToken: "Rocket.Chat belirteci",
+          keepReport: "Boş alanlar kayıtlı gizli bilgileri korur. Rocket.Chat sunucusu değişirse belirteci yeniden girin.",
+          json: "JSON webhook",
+          webhookHelp: "JSON alıcısı veya Rocket.Chat gelen webhook için tam HTTPS adresi. Korumak için boş bırakın.",
+          headersHelp: "İstek başlıklarını JSON nesnesi olarak girin. Adres değişirse yeniden girin veya {} ile temizleyin.",
+          headers: "Ek JSON başlıkları",
+          keepAlert: "Boş alanlar kayıtlı gizli bilgileri korur. JSON webhook adresi değişirse başlıkları yeniden girin veya {} ile temizleyin.",
+          storage: "Tarayıcı depolama alanı kullanılamıyor.",
+          forget: "Kayıtlı giriş silinemedi. Tarayıcıda site verilerini temizleyin.",
+          denied: "CPA yönetim anahtarını reddetti. Yeniden girin.",
+          confirmLogout: "Kaydetmeden çıkış yapılsın mı?",
+          missing: "Arka plan anahtarı ayarlanmadı.",
+          environment: "CPA hizmet ortamındaki anahtar kullanılıyor.",
+          stored: "Eklenti ayarlarındaki anahtar kullanılıyor.",
+          connectionError: "Bağlantı ayarları okunamadı.",
+          backgroundHint: "Arka plan izleme ve raporlar için Ayarlar'da CPA yönetim anahtarını kaydedin.",
+          cpaError: "CPA bağlantı ayarları okunamadı.",
+          saving: "Kaydediliyor…",
+          resetDone: "Bağlantı sıfırlandı.",
+          verified: "Bağlantı doğrulandı ve kaydedildi.",
+          confirmReset: "Kayıtlı arka plan adresi ve anahtarı sıfırlansın mı?",
+          dirty: "Kaydedilmemiş değişiklikler var.",
+          testing: "Sınanıyor…",
+          accounts: "Bulunan hesaplar",
+          accepted: "Webhook mesajı kabul etti. Sohbeti kontrol edin.",
+          partial: "Webhook mesajın bir kısmını kabul etti.",
+          failed: "Webhook mesajı reddetti.",
+          testError: "Test başlatılamadı.",
+          busy: "Rapor gönderiliyor.",
+          enableFirst: "Önce sohbeti etkinleştirip raporları kaydedin.",
+          saveFirst: "Önce bu sohbeti kaydedin.",
+          sendHelp: "Zamanlamayı değiştirmeden bu sohbete hemen yeni PNG raporu gönderir.",
+          sending: "Kotalar yenileniyor ve PNG raporu gönderiliyor…",
+          sentNoData: "Rapor gönderildi ancak hesap verileri alınamadı.",
+          sent: "PNG raporu gönderildi.",
+          sendError: "Gönderim başarısız.",
+          toggle: "{name} için gönderim",
+          sendNow: "{name} sohbetine şimdi gönder",
+          chatSettings: "Sohbet ayarları",
+          recipientSettings: "Alıcı ayarları",
+          keep: "Korumak için boş bırakın",
+          cronError: "Saniye ve TZ= olmadan beş cron alanı girin.",
+          fixCron: "Cron zamanlamasını düzeltin.",
+          headerError: "Başlıklar JSON nesnesi olmalıdır.",
+          loginWarning: "Oturum açıldı ancak tarayıcı anahtarı kaydedemedi.",
+          readError: "Ayarlar yüklenemedi.",
+          secure: "Girişi hatırlamak için HTTPS veya localhost kullanın.",
+          restoreError: "Oturum geri yüklenemedi. Anahtarı yeniden girin.",
+          blocked: "Tarayıcı girişin kaydedilmesini engelledi.",
+          quotaError: "Kalan kota eşiklerini kontrol edin.",
+          reportsSaved: "Raporlar kaydedildi.",
+          saved: "Ayarlar kaydedildi.",
+          reportsFailed: "Raporlar kaydedilemedi.",
+          saveFailed: "Ayarlar kaydedilemedi.",
+          disabled: "Sohbet devre dışı",
+          scheduleOff: "Zamanlama kapalı",
+          afterSave: "Kaydedince gösterilir",
+          noNext: "Planlanmış çalışma yok",
+          loading: "Rapor ayarları yükleniyor…",
+          reportsError: "Rapor ayarları yüklenemedi.",
+          language: "Dil",
+          auto: "Otomatik",
+          languageHelp: "Otomatik seçim CPA veya tarayıcı dilini kullanır.",
+          empty: "Henüz alıcı yok",
+          noAccounts: "Hesap bulunamadı.",
+          accountError: "Hesaplar okunamadı.",
+          checkConnection: "CPA anahtarı, protokol ve portu kontrol edin.",
+          authError: "Oda, kullanıcı kimliği ve belirteci kontrol edin.",
+          botError: "Sohbet kimliğini ve bot belirtecini kontrol edin.",
+          checkChat: "Yeniden denemeden önce sohbeti kontrol edin.",
+          dataError: "Veri dizini izinlerini kontrol edin.",
+          timeout: "Gönderim zaman aşımına uğradı.",
+          unavailable: "Alıcıya ulaşılamıyor.",
+          reloadRecipients: "Listeyi yenileyin ve alıcıyı kontrol edin.",
+          invalidName: "Alıcı adı girin.",
+          invalidPort: "1 ile 65535 arasında bir port girin.",
+          invalidAddress: "Yol, sorgu veya kimlik bilgileri içermeyen bir HTTP veya HTTPS adresi girin.",
+          localOnly: "localhost, loopback veya ayarlanan CPA adresini kullanın. CPA adresi değiştiyse install.sh betiğini yeniden çalıştırın.",
+          invalidThreshold: "Hata eşiğini ve süreyi kontrol edin. İkisi de pozitif olmalıdır.",
+          configSize: "Ayarlar 1 MiB sınırını aşıyor.",
+          serviceUnavailable: "Hizmet kullanılamıyor. Daha sonra tekrar deneyin.",
+          invalidBody: "Geçersiz istek verileri.",
+          partCount: "Kabul edilen bölüm sayısı",
+          badReply: "Alıcı geçersiz bir yanıt döndürdü.",
+          rejected: "Alıcı mesajı reddetti.",
+          deliveryCancelled: "Gönderim iptal edildi.",
+          limit: "Çok fazla istek.",
+        },
+        'ru': {
+          settings: "Настройки",
+          logout: "Выйти",
+          connection: "Подключение к CPA",
+          keyHelp: "Ключ администрирования панели CLIProxyAPI. Чтобы использовать его для фоновой работы, после входа откройте «Настройки».",
+          key: "Ключ управления CLIProxyAPI",
+          connectHelp: "Проверяет ключ управления и загружает настройки алертов и сводок. Сообщения не отправляются.",
+          connect: "Подключиться",
+          rememberHelp: "Сохраняет вход в этом браузере до выхода. Используйте только на личном устройстве. Ключ фонового мониторинга настраивается отдельно.",
+          remember: "Запомнить на этом устройстве",
+          title: "Уведомления об аккаунтах",
+          subtitle: "Правила алертов и доставка сводок по расписанию.",
+          saveAlertsHelp: "Сохраняет пороги и получателей алертов. Настройки сводок сохраняются отдельно.",
+          saveAlerts: "Сохранить алерты",
+          saveReportsHelp: "Сохраняет список чатов, расписания и выключатель сводок. Отправка начнётся по расписанию.",
+          saveReports: "Сохранить сводки",
+          alertsHelp: "Показать пороги и получателей алертов. Черновики обеих вкладок сохраняются при переключении.",
+          alerts: "Алерты",
+          reportsHelp: "Показать настройки плановых сводок, чаты и ближайшие запуски.",
+          reports: "PNG-сводки",
+          thresholds: "Ошибки и квоты",
+          thresholdHelp: "Сколько ошибок одного аккаунта в пределах окна нужно для алерта. Например, 5 ошибок.",
+          threshold: "Порог ошибок",
+          windowHelp: "За сколько последних секунд считать ошибки отдельно по каждому аккаунту. Например, 600 секунд — 10 минут.",
+          window: "Окно подсчёта, сек",
+          quotaHelp: "Укажите до 10 разных целых процентов от 0 до 100 через запятую. Алерт приходит при снижении остатка через порог. Пустое поле отключает квотные алерты.",
+          quota: "Пороги остатка квоты, %",
+          modelPause: "Если хотя бы одна модель аккаунта встанет на паузу, плагин отправит отдельный алерт.",
+          recipients: "Получатели алертов",
+          addHelp: "Добавляет получателя алертов. Он начнёт получать уведомления после сохранения.",
+          add: "Добавить получателя",
+          recipient: "Получатель",
+          channel: "Канал",
+          actions: "Действия",
+          testHint: "Проверка доставки доступна после сохранения получателя.",
+          reloadHelp: "Повторно запрашивает настройки сводок без отправки сообщений.",
+          reload: "Повторить загрузку",
+          schedule: "Отправлять по расписанию",
+          refresh: "Перед отправкой обновляем квоты включённых аккаунтов.",
+          scheduleHelp: "Включает расписание для активных чатов после сохранения. Отправить сводку вручную можно и без расписания.",
+          chats: "Чаты для сводок",
+          addChatHelp: "Добавляет чат для плановых сводок со своим расписанием.",
+          addChat: "Добавить чат",
+          chat: "Чат",
+          timing: "Расписание",
+          next: "Ближайший запуск",
+          zoneNote: "Время ближайшего запуска указано в часовом поясе чата.",
+          toggleHelp: "Включает или приостанавливает отправку в этот чат. Сохраните сводки, чтобы применить изменение.",
+          edit: "Редактировать",
+          editHelp: "Открывает настройки получателя. Применённые правки нужно сохранить на вкладке.",
+          test: "Проверить доставку",
+          testHelp: "Отправляет тестовое сообщение с видимыми плагину аккаунтами. Сначала сохраните получателя. Проверьте, что сообщение появилось в чате.",
+          remove: "Удалить",
+          removeHelp: "Исключает получателя из списка. Изменения вступят в силу после сохранения.",
+          connectionNote: "Для чтения аккаунтов и квот при закрытой панели плагину нужен ключ управления. Адрес и ключ сохраняются в файле connection.json в каталоге данных, выбранном при установке.",
+          urlHelp: "Укажите адрес сервера из конфигурации CPA или loopback с протоколом и портом, без пути /v0/management. Установщик определяет адрес автоматически.",
+          url: "Адрес Management API",
+          useKeyHelp: "Проверяет доступ к аккаунтам и сохраняет на сервере ключ, с которым вы вошли в плагин.",
+          useKey: "Использовать ключ входа",
+          otherKeyHelp: "Введите другой ключ управления CPA, если хотите использовать его для фоновых запросов.",
+          otherKey: "Другой ключ управления",
+          verifyHelp: "Проверяет введённый ключ через Management API и заменяет сохранённый ключ при успешной проверке.",
+          verify: "Проверить и сохранить",
+          resetHelp: "Удаляет сохранённые адрес и ключ. Плагин вернётся к параметрам службы CPA.",
+          reset: "Сбросить подключение",
+          closeHelp: "Закрывает окно и очищает поле ввода.",
+          close: "Закрыть",
+          cancelHelp: "Закрывает окно и отменяет изменения этого сеанса редактирования.",
+          cancel: "Отмена",
+          applyHelp: "Переносит данные в черновик. Для отправки настроек на сервер нажмите кнопку сохранения на вкладке.",
+          apply: "Применить",
+          nameHelp: "Понятное имя получателя в настройках. Оно не меняет название чата или бота.",
+          name: "Название",
+          typeHelp: "Выберите способ доставки. От типа зависят поля, которые нужно заполнить.",
+          type: "Тип",
+          cronHelp: "Пять полей: минута, час, день месяца, месяц, день недели. Например, 0 9 * * 1-5 — по будням в 09:00 по указанному часовому поясу.",
+          cron: "Расписание cron",
+          zoneHelp: "Часовой пояс расписания и времени в отчёте. Например, Europe/Moscow или UTC.",
+          zone: "Часовой пояс IANA",
+          chatIdHelp: "ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат.",
+          chatId: "ID чата",
+          botTokenHelp: "Токен бота от BotFather. Если редактируете существующего получателя, оставьте поле пустым, чтобы сохранить токен.",
+          botToken: "Токен бота",
+          rocketUrlHelp: "Базовый HTTPS-адрес сервера Rocket.Chat, а не адрес входящего вебхука. При смене сервера нужно указать новый токен.",
+          rocketUrl: "HTTPS-адрес Rocket.Chat",
+          roomHelp: "Внутренний ID комнаты Rocket.Chat. Пользователь, чей токен указан ниже, должен иметь право отправлять в неё файлы.",
+          room: "ID комнаты",
+          userHelp: "ID пользователя Rocket.Chat, которому принадлежит указанный токен. Это не имя пользователя.",
+          user: "ID пользователя",
+          rocketTokenHelp: "Токен для REST API Rocket.Chat. Для сохранения токена оставьте поле пустым. При смене сервера или пользователя введите новый токен.",
+          rocketToken: "Токен Rocket.Chat",
+          keepReport: "Пустые поля секретов сохраняют текущие значения. При смене сервера Rocket.Chat укажите токен заново.",
+          json: "JSON webhook",
+          webhookHelp: "Полный HTTPS-адрес приёмника JSON или входящего вебхука Rocket.Chat. Можно оставить пустым, чтобы сохранить текущий адрес.",
+          headersHelp: "Объект JSON с заголовками запроса. При смене URL задайте заголовки заново или введите {}, чтобы очистить сохранённые.",
+          headers: "Дополнительные заголовки JSON",
+          keepAlert: "Пустые поля сохраняют прежние секреты. При смене URL вебхука JSON задайте заголовки заново или введите {} для очистки.",
+          storage: "Хранилище браузера недоступно.",
+          forget: "Не удалось удалить сохранённый вход. Очистите данные сайта в браузере.",
+          denied: "CPA отклонил ключ управления. Введите его заново.",
+          confirmLogout: "Выйти без сохранения изменений?",
+          missing: "Ключ для фоновой работы не задан.",
+          environment: "Используется ключ из окружения службы CPA.",
+          stored: "Используется ключ, сохранённый в настройках плагина.",
+          connectionError: "Не удалось прочитать настройки подключения.",
+          backgroundHint: "Для фонового мониторинга и сводок откройте «Настройки» и сохраните ключ управления CPA.",
+          cpaError: "Не удалось прочитать настройки подключения к CPA.",
+          saving: "Сохраняем…",
+          resetDone: "Подключение сброшено.",
+          verified: "Подключение проверено и сохранено.",
+          confirmReset: "Сбросить сохранённые адрес и ключ фонового мониторинга?",
+          dirty: "Есть несохранённые изменения.",
+          testing: "Проверяем…",
+          accounts: "Найдены аккаунты",
+          accepted: "Вебхук принял сообщение. Проверьте чат.",
+          partial: "Вебхук принял только часть сообщения.",
+          failed: "Вебхук не принял сообщение.",
+          testError: "Не удалось запустить тест.",
+          busy: "Сводка уже отправляется.",
+          enableFirst: "Включите чат и сохраните сводки для отправки.",
+          saveFirst: "Сначала сохраните настройки этого чата.",
+          sendHelp: "Отправить сейчас. Сформирует свежую PNG-сводку только для этого чата. Расписание не изменится.",
+          sending: "Обновляем квоты и отправляем PNG-сводку…",
+          sentNoData: "Сводка отправлена, но получить данные аккаунтов не удалось.",
+          sent: "PNG-сводка отправлена.",
+          sendError: "Ошибка отправки.",
+          toggle: "Отправка в чат «{name}»",
+          sendNow: "Отправить сейчас в чат «{name}»",
+          chatSettings: "Настройки чата",
+          recipientSettings: "Настройки получателя",
+          keep: "Оставьте пустым, чтобы сохранить",
+          cronError: "Проверьте cron: нужны пять полей без секунд и без TZ=.",
+          fixCron: "Исправьте расписание cron.",
+          headerError: "Заголовки получателя должны быть объектом JSON.",
+          loginWarning: "Вход выполнен, но браузер не смог сохранить ключ.",
+          readError: "Не удалось прочитать настройки.",
+          secure: "Чтобы запомнить вход, откройте панель по HTTPS или на localhost.",
+          restoreError: "Не удалось восстановить вход. Введите ключ заново.",
+          blocked: "Браузер не разрешил сохранять вход.",
+          quotaError: "Проверьте пороги остатка квоты.",
+          reportsSaved: "Сводки сохранены.",
+          saved: "Настройки сохранены.",
+          reportsFailed: "Сводки не сохранены.",
+          saveFailed: "Настройки не сохранены.",
+          disabled: "Чат выключен",
+          scheduleOff: "Расписание выключено",
+          afterSave: "Уточнится после сохранения",
+          noNext: "Нет запланированного запуска",
+          loading: "Загружаем настройки сводок…",
+          reportsError: "Не удалось прочитать настройки сводок.",
+          language: "Язык",
+          auto: "Авто",
+          languageHelp: "Авто использует язык CPA или браузера.",
+          empty: "Получателей пока нет",
+          noAccounts: "Аккаунты не найдены.",
+          accountError: "Не удалось прочитать список аккаунтов.",
+          checkConnection: "Проверьте ключ, порт и протокол CPA.",
+          authError: "Проверьте ID комнаты, ID пользователя и токен.",
+          botError: "Проверьте ID чата и токен бота.",
+          checkChat: "Проверьте чат перед повтором.",
+          dataError: "Проверьте права на каталог данных.",
+          timeout: "Время ожидания доставки истекло.",
+          unavailable: "Получатель недоступен.",
+          reloadRecipients: "Обновите список и проверьте получателя.",
+          invalidName: "Укажите название получателя.",
+          invalidPort: "Укажите порт от 1 до 65535.",
+          invalidAddress: "Укажите адрес HTTP или HTTPS без пути, параметров и данных пользователя.",
+          localOnly: "Укажите localhost, loopback или точный адрес CPA из конфигурации. После смены адреса повторно запустите install.sh.",
+          invalidThreshold: "Проверьте порог ошибок и окно подсчёта. Оба значения должны быть положительными.",
+          configSize: "Размер настроек превышает 1 МиБ.",
+          serviceUnavailable: "Служба недоступна. Повторите попытку позже.",
+          invalidBody: "Некорректные данные запроса.",
+          partCount: "Принято частей",
+          badReply: "Получатель вернул некорректный ответ.",
+          rejected: "Получатель не принял сообщение.",
+          deliveryCancelled: "Доставка отменена.",
+          limit: "Слишком много запросов.",
+        },
+      };
+
       const byId = (id) => document.getElementById(id);
+
+      const localePicker = byId('language');
+      const localeStorageKey = 'cpa-account-watcher-language';
+      const cpaStorageKey = 'cli-proxy-language';
+      let locale;
+      const t = (id) => translations[locale][id] ?? translations.en[id];
+
+      function storedLanguage(key) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return '';
+          let value = raw;
+          try {
+            const state = JSON.parse(raw);
+            value = state?.state?.language ?? state?.language ?? state;
+          } catch {
+            // CPA also accepts a plain locale code.
+          }
+          return typeof value === 'string' && Object.hasOwn(translations, value) ? value : '';
+        } catch {
+          return ''; // Storage may be blocked in a frame.
+        }
+      }
+
+      function browserLanguage() {
+        const tag = (navigator.languages?.[0] || navigator.language || 'en').toLowerCase();
+        if (/^zh-(tw|hk|mo|hant)/.test(tag)) return 'zh-TW';
+        if (tag.startsWith('zh')) return 'zh-CN';
+        const base = tag.split('-')[0];
+        return Object.hasOwn(translations, base) ? base : 'en';
+      }
+
+      function setLabel(element, id) {
+        element.dataset.i18n = id;
+        element.textContent = t(id);
+      }
+
+      function translate(root) {
+        for (const el of root.querySelectorAll('[data-keep]')) el.placeholder = t('keep');
+        for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+        for (const el of root.querySelectorAll('[data-label]')) el.setAttribute('aria-label', t(el.dataset.label));
+        for (const el of root.querySelectorAll('[data-tip]')) el.dataset.help = t(el.dataset.tip);
+        for (const el of root.querySelectorAll('.list')) el.dataset.empty = t('empty');
+        describeControls(root);
+      }
+
+      function syncLanguage() {
+        const next = localePicker.value || storedLanguage(cpaStorageKey) || browserLanguage();
+        if (next === locale) return;
+        closeHelp();
+        locale = next;
+        document.documentElement.lang = locale;
+        translate(document);
+        for (const template of document.querySelectorAll('template')) translate(template.content);
+        // Keep drafts, focus and in-flight requests intact when CPA switches languages.
+        for (const [i, item] of reports.items.entries()) {
+          const row = reports.rows.children[i];
+          updateSendButton(row, item);
+        }
+        updateTimes();
+      }
+
+      localePicker.value = storedLanguage(localeStorageKey);
+      localePicker.onchange = () => {
+        try {
+          if (localePicker.value) localStorage.setItem(localeStorageKey, localePicker.value);
+          else localStorage.removeItem(localeStorageKey);
+        } catch {
+          // A manual choice still applies to the current page.
+        }
+        syncLanguage();
+      };
+      window.addEventListener('languagechange', syncLanguage);
+      window.addEventListener('storage', (event) => {
+        if (!event.key || event.key === localeStorageKey) localePicker.value = storedLanguage(localeStorageKey);
+        if (!event.key || event.key === localeStorageKey || event.key === cpaStorageKey) syncLanguage();
+      });
+
+      // Keep the original API message available for validation and diagnostics.
+      function apiMessage(message) {
+        const partial = message.match(/^Принято частей: (\d+)\. (.*)$/);
+        if (partial) return t('partCount') + ': ' + partial[1] + '. ' + apiMessage(partial[2]);
+        const http = message.match(/^получатель вернул (HTTP \d+)$/);
+        if (http) return http[1];
+        const rules = [
+          [/некорректные настройки подключения|адрес HTTP/i, 'invalidAddress'],
+          [/Укажите localhost/i, 'localOnly'],
+          [/Укажите порт/i, 'invalidPort'],
+          [/прочитать аккаунты CPA|ключ управления или/i, 'checkConnection'],
+          [/сохранить ключ|удалить сохранённый ключ|cannot save Account Watcher/i, 'dataError'],
+          [/не удалось прочитать настройки сводок|некорректный файл настроек сводок/i, 'reportsError'],
+          [/is stopping|are stopping|not running|client unavailable|идентификатор получателя|create recipient identity/i, 'serviceUnavailable'],
+          [/1 MiB|JSON body size/i, 'configSize'],
+          [/invalid JSON|must be (?:an )?arrays?|is required/i, 'invalidBody'],
+          [/чат не найден|идентификатор сохранённого чата|webhook not found|duplicate recipient|повторяется id/i, 'reloadRecipients'],
+          [/укажите name|needs a name|укажите название/i, 'invalidName'],
+          [/error threshold and window/i, 'invalidThreshold'],
+          [/чат выключен/i, 'enableFirst'],
+          [/уже отправляется/i, 'busy'],
+          [/проверьте чат/i, 'checkChat'],
+          [/порог.*квот|quota threshold/i, 'quotaHelp'],
+          [/cron/i, 'fixCron'],
+          [/timezone/i, 'zoneHelp'],
+          [/botToken|chatId/i, 'botError'],
+          [/после смены serverUrl/i, 'rocketTokenHelp'],
+          [/serverUrl|userId|authToken/i, 'authError'],
+          [/заголовок|new headers/i, 'headersHelp'],
+          [/HTTPS-адрес Rocket/i, 'rocketUrlHelp'],
+          [/HTTPS-адрес/i, 'webhookHelp'],
+          [/ограничил частоту/i, 'limit'],
+          [/время ожидания/i, 'timeout'],
+          [/связаться с получателем|временно недоступен/i, 'unavailable'],
+          [/некорректный ответ получателя/i, 'badReply'],
+          [/не принял сообщение/i, 'rejected'],
+          [/доставка отменена/i, 'deliveryCancelled'],
+          [/не удалось подготовить/i, 'sendError'],
+          [/unexpected fields|unknown type|неизвестный тип получателя/i, 'typeHelp'],
+        ];
+        for (const [match, id] of rules) {
+          if (!match.test(message)) continue;
+          const index = message.match(/(?:recipient|получатель)\s+(\d+)/i)?.[1];
+          return (index ? t('recipient') + ' ' + index + ': ' : '') + t(id);
+        }
+        return message;
+      }
+
       const form = byId('settings');
       const rows = byId('recipients');
       let key = '';
@@ -1149,7 +2559,7 @@
         return new Promise((resolve, reject) => {
           const open = indexedDB.open('cpa-account-watcher', 1);
           open.onupgradeneeded = () => open.result.createObjectStore('login');
-          open.onerror = open.onblocked = () => reject(new Error('Хранилище браузера недоступно.'));
+          open.onerror = open.onblocked = () => reject(new Error(t('storage')));
           open.onsuccess = () => {
             const db = open.result;
             try {
@@ -1182,7 +2592,7 @@
           await credential('delete');
           remembered = false;
         } catch {
-          throw new Error('Не удалось удалить сохранённый вход. Очистите данные сайта в браузере.');
+          throw new Error(t('forget'));
         }
       }
 
@@ -1256,7 +2666,6 @@
           closeHelp();
         }
       });
-      describeControls(document);
 
       async function api(path, method, data) {
         const response = await fetch(prefix + path, {
@@ -1268,11 +2677,14 @@
         });
         if (response.status === 401 || response.status === 403) {
           await forgetLogin();
-          throw new Error('CPA отклонил ключ управления. Введите его заново.');
+          throw new Error(t('denied'));
         }
         const json = await response.json().catch(() => null);
         if (!response.ok || !json) {
-          throw new Error(json?.error || 'HTTP ' + response.status);
+          const detail = typeof json?.error === 'string' ? json.error : 'HTTP ' + response.status;
+          const error = new Error(apiMessage(detail));
+          error.detail = detail;
+          throw error;
         }
         return json;
       }
@@ -1285,7 +2697,7 @@
       const managementURL = byId('management-url');
 
       byId('logout').onclick = async () => {
-        if ((alerts.dirty || reports.dirty) && !confirm('Выйти без сохранения изменений?')) return;
+        if ((alerts.dirty || reports.dirty) && !confirm(t('confirmLogout'))) return;
         clearTimeout(reportTimer);
         key = '';
         byId('workspace').hidden = true;
@@ -1300,25 +2712,19 @@
       };
 
       function showConnection(source) {
-        const status = {
-          missing: 'Ключ для фоновой работы не задан.',
-          environment: 'Используется ключ из окружения службы CPA.',
-          settings: 'Используется ключ, сохранённый в настройках плагина.',
-        };
-        byId('connection-source').textContent = status[source] || 'Не удалось прочитать настройки подключения.';
+        const status = { missing: 'missing', environment: 'environment', settings: 'stored' };
+        setLabel(byId('connection-source'), status[source] || 'connectionError');
         byId('clear-key').hidden = source !== 'settings';
         const notice = byId('connection-notice');
         notice.hidden = source === 'environment' || source === 'settings';
-        notice.textContent = source === 'missing'
-          ? 'Для фонового мониторинга и сводок откройте «Настройки» и сохраните ключ управления CPA.'
-          : 'Не удалось прочитать настройки подключения к CPA.';
+        setLabel(notice, source === 'missing' ? 'backgroundHint' : 'cpaError');
       }
 
       async function updateConnection(input) {
         if (connectionFields.disabled) return;
         connectionFields.disabled = true;
         connectionResult.classList.remove('success');
-        connectionResult.textContent = input ? 'Сохраняем…' : '';
+        connectionResult.textContent = input ? t('saving') : '';
         try {
           const result = await api('/connection', input ? 'PUT' : 'GET', input);
           showConnection(result.source);
@@ -1326,7 +2732,7 @@
           if (input) {
             backgroundKey.value = '';
             connectionResult.classList.add('success');
-            connectionResult.textContent = input.clear ? 'Подключение сброшено.' : 'Подключение проверено и сохранено.';
+            connectionResult.textContent = input.clear ? t('resetDone') : t('verified');
           }
         } catch (error) {
           if (!input) showConnection(null);
@@ -1350,7 +2756,7 @@
         if (managementURL.reportValidity()) return updateConnection({ key, url: managementURL.value.trim() });
       };
       byId('clear-key').onclick = () => {
-        if (confirm('Сбросить сохранённые адрес и ключ фонового мониторинга?')) {
+        if (confirm(t('confirmReset'))) {
           return updateConnection({ clear: true });
         }
       };
@@ -1363,7 +2769,7 @@
       const editor = byId('editor');
       const editorFields = byId('editor-fields');
       const enabled = byId('reports-enabled');
-      const channels = { telegram: 'Telegram', rocketchat: 'Rocket.Chat', json: 'JSON webhook' };
+      const channels = { telegram: 'Telegram', rocketchat: 'Rocket.Chat' };
       const alerts = {
         form,
         rows,
@@ -1398,7 +2804,7 @@
 
       function changed(group) {
         group.dirty = true;
-        group.result.textContent = 'Есть несохранённые изменения.';
+        setLabel(group.result, 'dirty');
         if (group === alerts) {
           for (const button of rows.querySelectorAll('.test')) button.disabled = true;
         }
@@ -1412,22 +2818,23 @@
       async function testConnection(item, test, result) {
         test.disabled = true;
         result.hidden = false;
-        result.textContent = 'Проверяем…';
+        result.textContent = t('testing');
         try {
           const { accountRead, delivery } = await api('/test-connection', 'POST', { webhookId: item.id });
           const read =
             accountRead.status === 'ok'
-              ? 'Найдены аккаунты: ' + accountRead.names.join(', ')
-              : accountRead.message;
+              ? t('accounts') + ': ' + accountRead.names.join(', ')
+              : t(accountRead.status === 'empty' ? 'noAccounts' : 'accountError');
           const statuses = {
-            accepted: 'Вебхук принял сообщение. Проверьте чат.',
-            partial: 'Вебхук принял только часть сообщения.',
-            failed: 'Вебхук не принял сообщение.',
+            accepted: t('accepted'),
+            partial: t('partial'),
+            failed: t('failed'),
           };
           result.textContent =
-            read + '\n' + statuses[delivery.status] + (delivery.message ? '\n' + delivery.message : '');
+            read + '\n' + statuses[delivery.status] +
+            (delivery.status !== 'accepted' && delivery.message ? '\n' + apiMessage(delivery.message) : '');
         } catch (error) {
-          result.textContent = 'Не удалось запустить тест. ' + error.message;
+          result.textContent = t('testError') + ' ' + error.message;
         } finally {
           test.disabled = alerts.dirty;
         }
@@ -1435,13 +2842,16 @@
 
       function updateSendButton(row, item) {
         const button = row.querySelector('.test');
+        const toggle = row.querySelector('.chat-enabled');
+        toggle.setAttribute('aria-label', t('toggle').replace('{name}', () => item.name));
+        button.setAttribute('aria-label', t('sendNow').replace('{name}', () => item.name));
         const busy = sending.has(item.id);
         const ready = item.id && savedChats.get(item);
         button.disabled = busy || item.disabled || !ready;
-        button.dataset.help = busy ? 'Сводка уже отправляется.'
-          : item.disabled ? 'Включите чат и сохраните сводки для отправки.'
-          : !ready ? 'Сначала сохраните настройки этого чата.'
-          : 'Отправить сейчас. Сформирует свежую PNG-сводку только для этого чата. Расписание не изменится.';
+        button.dataset.help = busy ? t('busy')
+          : item.disabled ? t('enableFirst')
+          : !ready ? t('saveFirst')
+          : t('sendHelp');
         button.setAttribute('aria-description', button.dataset.help);
       }
 
@@ -1457,15 +2867,15 @@
           output.textContent = message;
         }
         sending.add(item.id);
-        status('Обновляем квоты и отправляем PNG-сводку…');
+        status(t('sending'));
         let message;
         try {
           const result = await api('/reports/send', 'POST', { recipientId: item.id });
           message = result.accountsFailed
-            ? 'Сводка отправлена, но получить данные аккаунтов не удалось.'
-            : 'PNG-сводка отправлена.';
+            ? t('sentNoData')
+            : t('sent');
         } catch (error) {
-          message = 'Ошибка отправки. ' + error.message;
+          message = t('sendError') + ' ' + error.message;
         } finally {
           sending.delete(item.id);
           status(message);
@@ -1494,20 +2904,19 @@
             channel.append(cron, zone);
             const toggle = row.querySelector('.chat-enabled');
             toggle.checked = !item.disabled;
-            toggle.setAttribute('aria-label', 'Отправка в чат «' + item.name + '»');
             toggle.onchange = () => {
               item.disabled = !toggle.checked;
               changed(reports);
               updateSendButton(row, item);
               updateTimes();
             };
-            test.setAttribute('aria-label', 'Отправить сейчас в чат «' + item.name + '»');
             test.onclick = () => sendReportNow(item);
             updateSendButton(row, item);
           } else {
             row.querySelector('.checkbox').remove();
             row.querySelector('.next-report').remove();
-            channel.textContent = channels[item.type];
+            if (item.type === 'json') setLabel(channel, 'json');
+            else channel.textContent = channels[item.type];
             test.disabled = !item.id || group.dirty;
             test.onclick = () => testConnection(item, test, row.querySelector('output'));
           }
@@ -1529,7 +2938,7 @@
         const fields = byId(scheduled ? 'report-row' : 'row').content.firstElementChild.cloneNode(true);
         editorFields.replaceChildren(fields);
         describeControls(fields);
-        byId('editor-title').textContent = scheduled ? 'Настройки чата' : 'Настройки получателя';
+        setLabel(byId('editor-title'), scheduled ? 'chatSettings' : 'recipientSettings');
         const attr = scheduled ? 'data-report' : 'data-field';
         const inputs = Array.from(fields.querySelectorAll('[' + attr + ']'));
         const field = (name) => fields.querySelector('[' + attr + '="' + name + '"]');
@@ -1538,8 +2947,10 @@
           if (initial[name] != null) {
             input.value = typeof initial[name] === 'object' ? JSON.stringify(initial[name]) : initial[name];
           }
-          if (initial.id && ['url', 'botToken', 'authToken', 'serverUrl', 'chatId'].includes(name))
-            input.placeholder = 'Оставьте пустым, чтобы сохранить';
+          if (initial.id && ['url', 'botToken', 'authToken', 'serverUrl', 'chatId'].includes(name)) {
+            input.dataset.keep = '';
+            input.placeholder = t('keep');
+          }
         }
         const type = field('type');
         function chooseChannel() {
@@ -1569,7 +2980,7 @@
             const parts = cron.value.trim().split(/\s+/);
             const issue =
               cron.value.trim() && (parts.length !== 5 || parts.some((p) => !/^[\w*?,/\-]+$/.test(p)))
-                ? 'Проверьте cron: нужны пять полей без секунд и без TZ=.'
+                ? t('cronError')
                 : '';
             cron.setCustomValidity(issue);
             cron.setAttribute('aria-invalid', issue ? 'true' : 'false');
@@ -1579,7 +2990,7 @@
           cron.oninput = cron.oninvalid = validateCron;
           if (initial.invalidCron) {
             cron.setAttribute('aria-invalid', 'true');
-            error.textContent = 'Исправьте расписание cron.';
+            error.textContent = t('fixCron');
           }
         } else {
           field('headers').oninput = () => field('headers').setCustomValidity('');
@@ -1600,7 +3011,7 @@
                   throw new Error('Invalid header object');
                 }
               } catch {
-                input.setCustomValidity('Заголовки получателя должны быть объектом JSON.');
+                input.setCustomValidity(t('headerError'));
                 input.reportValidity();
                 return;
               }
@@ -1651,7 +3062,7 @@
               if (remember.checked) await saveLogin();
               else await forgetLogin();
             } catch (error) {
-              warning.textContent = remember.checked ? 'Вход выполнен, но браузер не смог сохранить ключ.' : error.message;
+              warning.textContent = remember.checked ? t('loginWarning') : error.message;
               warning.hidden = false;
             }
           }
@@ -1663,7 +3074,7 @@
           void loadReportSettings();
         } catch (error) {
           key = '';
-          byId('message').textContent = 'Не удалось прочитать настройки. ' + error.message;
+          byId('message').textContent = t('readError') + ' ' + error.message;
         } finally {
           loginButton.disabled = remember.disabled = false;
         }
@@ -1676,7 +3087,7 @@
       async function restoreLogin() {
         const hint = byId('login-hint');
         if (!window.isSecureContext || !crypto.subtle) {
-          hint.textContent = 'Чтобы запомнить вход, откройте панель по HTTPS или на localhost.';
+          setLabel(hint, 'secure');
           hint.hidden = false;
           return;
         }
@@ -1691,12 +3102,13 @@
             bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: saved.iv }, saved.cipher, saved.ciphertext);
           } catch {
             await forgetLogin();
-            byId('message').textContent = 'Не удалось восстановить вход. Введите ключ заново.';
+            byId('message').textContent = t('restoreError');
             return;
           }
           await signIn(new TextDecoder().decode(bytes), true);
         } catch (error) {
-          hint.textContent = remembered ? error.message : 'Браузер не разрешил сохранять вход.';
+          if (remembered) hint.textContent = error.message;
+          else setLabel(hint, 'blocked');
           hint.hidden = false;
         } finally {
           loginButton.disabled = false;
@@ -1708,7 +3120,8 @@
         if (fields.disabled) return;
         const scheduled = group === reports;
         fields.disabled = group.save.disabled = true;
-        group.result.textContent = 'Сохраняем…';
+        delete group.result.dataset.i18n;
+        group.result.textContent = t('saving');
         try {
           if (scheduled) {
             const recipients = reports.items.map(({ nextRun, invalidCron, ...item }) => item);
@@ -1719,7 +3132,7 @@
             const raw = byId('quotas').value.trim();
             const tokens = raw ? raw.split(',').map((value) => value.trim()) : [];
             if (tokens.some((value) => !/^\d+$/.test(value)))
-              throw new Error('Проверьте пороги остатка квоты.');
+              throw new Error(t('quotaError'));
             const settings = {
               errorThreshold: byId('threshold').valueAsNumber,
               errorWindowSeconds: byId('window').valueAsNumber,
@@ -1728,12 +3141,13 @@
             };
             display(await api('/settings', 'PUT', settings));
           }
-          group.result.textContent = scheduled ? 'Сводки сохранены.' : 'Настройки сохранены.';
+          setLabel(group.result, scheduled ? 'reportsSaved' : 'saved');
         } catch (error) {
           group.result.textContent =
-            (scheduled ? 'Сводки не сохранены. ' : 'Настройки не сохранены. ') + error.message;
-          const index = Number((error.message.match(/(?:recipient|получатель)\s+(\d+)/i) || [])[1]) - 1;
-          if (scheduled && /(?:cron|расписани)/i.test(error.message) && reports.items[index]) {
+            (scheduled ? t('reportsFailed') + ' ' : t('saveFailed') + ' ') + error.message;
+          const detail = error.detail || error.message;
+          const index = Number((detail.match(/(?:recipient|получатель)\s+(\d+)/i) || [])[1]) - 1;
+          if (scheduled && /(?:cron|расписани)/i.test(detail) && reports.items[index]) {
             reports.items[index].invalidCron = true;
             if (!byId('report-section').hidden && !editor.open) edit(reports, index);
           }
@@ -1752,14 +3166,14 @@
         for (const [index, item] of reports.items.entries()) {
           const next = reports.rows.children[index].querySelector('.next-report');
           next.classList.toggle('paused', !!item.disabled);
-          if (item.disabled) next.textContent = 'Чат выключен';
-          else if (!enabled.checked) next.textContent = 'Расписание выключено';
+          if (item.disabled) next.textContent = t('disabled');
+          else if (!enabled.checked) next.textContent = t('scheduleOff');
           else if (reports.dirty && (!savedChats.get(item) || !item.nextRun))
-            next.textContent = 'Уточнится после сохранения';
-          else if (!item.nextRun) next.textContent = 'Нет запланированного запуска';
+            next.textContent = t('afterSave');
+          else if (!item.nextRun) next.textContent = t('noNext');
           else {
             try {
-              next.textContent = new Intl.DateTimeFormat('ru-RU', {
+              next.textContent = new Intl.DateTimeFormat(locale, {
                 dateStyle: 'medium',
                 timeStyle: 'short',
                 timeZone: item.timezone,
@@ -1811,16 +3225,17 @@
       const reportResult = reports.result;
       async function loadReportSettings() {
         byId('reports-reload').hidden = true;
-        reportResult.textContent = 'Загружаем настройки сводок…';
+        reportResult.textContent = t('loading');
         try {
           showReportSettings(await api('/reports/settings', 'GET'));
           reportResult.textContent = '';
         } catch (error) {
-          reportResult.textContent = 'Не удалось прочитать настройки сводок. ' + error.message;
+          reportResult.textContent = t('reportsError') + ' ' + error.message;
           byId('reports-reload').hidden = false;
         }
       }
       byId('reports-reload').onclick = loadReportSettings;
+      syncLanguage();
       const loginReady = restoreLogin();
     </script>
   </body>

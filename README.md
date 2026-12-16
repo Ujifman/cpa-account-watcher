@@ -7,23 +7,38 @@ Account Watcher monitors upstream accounts in CLIProxyAPI. It sends alerts about
 - **CLIProxyAPI v8.1.20**, standalone, with native plugin support.
 - **Linux amd64 and arm64**, glibc 2.17 or newer. Use the standard glibc build of CLIProxyAPI.
 - Quota alerts require a QuotaProvider. PNG reports can also refresh Codex and Claude usage through the CPA Management API and use CPA's generic quota fetch endpoint.
-- The current plugin interface and message text are in Russian. This guide includes the corresponding menu labels.
 
-## Install
+The interface supports English, Russian, Simplified Chinese, Traditional Chinese, Vietnamese, Korean and Turkish. Auto follows the CPA panel language when available, then your browser preferences, with English as the fallback. You can override the language in the plugin.
 
-Download the Linux ZIP for the architecture of the CLIProxyAPI server and `checksums.txt` from the same [GitHub release](https://github.com/Ujifman/cpa-account-watcher/releases). In the download directory, run `sha256sum --check --ignore-missing checksums.txt` and confirm that the selected ZIP is listed as `OK`. Extract the ZIP into a separate directory.
+## Install from a release
+
+Download `account-watcher_<version>_linux_<arch>.zip` and `checksums.txt` from the same [GitHub release](https://github.com/Ujifman/cpa-account-watcher/releases). Use the packaged ZIP under **Assets**. GitHub's source archives contain no compiled plugin.
+
+Run `uname -m` on the CPA host. Select `amd64` for `x86_64` or `arm64` for `aarch64`. In a clean download directory, verify that the selected file is listed as `OK`, then extract it. Replace the example version and architecture with the ones you downloaded.
+
+```sh
+sha256sum --check --ignore-missing checksums.txt
+unzip account-watcher_0.7.0_linux_amd64.zip -d account-watcher
+cd account-watcher
+```
 
 ### Install with systemd
 
-The installer requires a running CPA service, Bash, Python 3 with PyYAML (`python3-yaml` on Debian), and `flock`. It reads the local listener port and TLS settings from the CPA configuration. You can change the Management API address and configure the management key in Account Watcher after installation.
+Start with a running CPA service. Install Bash, Python 3 with PyYAML (`python3-yaml` on Debian) and `flock`. Run the following command from the extracted directory.
 
-Run `sudo bash install.sh` from the directory containing the extracted script and library. For a different unit, pass its name, for example `sudo bash install.sh proxy.service`. The script detects the architecture, configuration file and plugin directory. Press Enter to accept the suggested data directory or enter an absolute path. For a new installation, the installer suggests `/opt/cpa/plugins/data/account-watcher`. On upgrades, it keeps the running service's `ACCOUNT_WATCHER_DATA_DIR` or detects existing data under `plugins/data/account-watcher` relative to the CPA working directory. This directory holds `settings.json`, `reports.json` and the saved management key in `connection.json`. The installer refuses to switch away from existing data.
+```sh
+sudo bash install.sh
+```
+
+For another unit, run `sudo bash install.sh proxy.service`. Review the detected paths and confirm the restart during a maintenance window. Restarting CPA disconnects active clients.
+
+The installer reads the CPA listener and TLS settings. Press Enter to accept the suggested data directory or enter an absolute path. The default is `plugins/data/account-watcher` relative to the CPA working directory. On upgrades, it keeps the running service's `ACCOUNT_WATCHER_DATA_DIR` if set. This directory holds `settings.json`, `reports.json` and the saved management key in `connection.json`. The installer refuses to switch away from existing data.
 
 Confirming the restart interrupts active connections. The installer backs up the configuration, existing library and managed systemd drop-in under `/var/backups/account-watcher.*`, enables the settings below and sets `ACCOUNT_WATCHER_DATA_DIR` in `90-account-watcher.conf`. If startup or the library check fails, it attempts to restore the previous files and restart CPA.
 
 ### Manual installation
 
-Copy `account-watcher.so` into `<plugins.dir>/linux/amd64/` or `<plugins.dir>/linux/arm64/`.
+Stop CPA and back up your configuration and plugin data. Copy `account-watcher.so` into `<plugins.dir>/linux/amd64/` or `<plugins.dir>/linux/arm64/`.
 
 Enable the plugin and usage statistics in the CLIProxyAPI configuration:
 
@@ -45,24 +60,53 @@ Set the server-side environment variables as needed, then restart CLIProxyAPI.
 | `ACCOUNT_WATCHER_CPA_KEY` | Plain-text CLIProxyAPI management key used by the plugin to read account and quota data. Defaults to `MANAGEMENT_PASSWORD`. |
 | `ACCOUNT_WATCHER_CPA_URL` | Management API address. Defaults to the listener detected by the installer, then `http://127.0.0.1:8317`. |
 | `ACCOUNT_WATCHER_DATA_DIR` | Writable settings directory. If unset, the plugin uses `plugins/data/account-watcher` relative to the CLIProxyAPI working directory. Mount it on a persistent volume when using Docker. |
+| `ACCOUNT_WATCHER_DEFAULT_URL` | Exact local listener URL normally supplied by the installer. Only use the actual CPA scheme, local IP and port. |
+| `ACCOUNT_WATCHER_LANGUAGE` | Language for outbound alerts, test messages and PNG reports. Choose `en`, `ru`, `zh-CN`, `zh-TW`, `vi`, `ko` or `tr` and restart CPA. Unset keeps Russian for existing installations. |
+
+### Install in Docker
+
+Use a glibc-based CPA image with native plugins enabled. The example assumes the [upstream Compose layout](https://github.com/router-for-me/CLIProxyAPI/blob/main/docker-compose.yml), the `cli-proxy-api` service and an amd64 container. For arm64, use the arm64 ZIP and replace `amd64` in the path. Skip the systemd installer.
+
+1. Run `docker compose stop cli-proxy-api` and back up your configuration and plugin data. Merge the manual installation settings above into the host's `config.yaml`.
+1. From the Compose directory, copy the extracted library into the host's plugin volume. Use your existing volume path if it differs.
+
+    ```sh
+    mkdir -p plugins/linux/amd64 plugins/data/account-watcher
+    cp /path/to/extracted/account-watcher.so plugins/linux/amd64/
+    ```
+
+1. Merge these entries into the existing service. Keep the existing ports, authentication mounts and other settings. The CPA user must be able to read the library and write to the data directory.
+
+    ```yaml
+    services:
+      cli-proxy-api:
+        environment:
+          ACCOUNT_WATCHER_DATA_DIR: /CLIProxyAPI/plugins/data/account-watcher
+          ACCOUNT_WATCHER_LANGUAGE: en
+        volumes:
+        - ./config.yaml:/CLIProxyAPI/config.yaml
+        - ./plugins:/CLIProxyAPI/plugins
+    ```
+
+1. Run `docker compose up -d --force-recreate cli-proxy-api` and check `docker compose logs --tail=100 cli-proxy-api` for plugin registration. Preserve the data directory on upgrades.
 
 ### Open the plugin
 
-Open **Account Watcher** in the CLIProxyAPI Management Center and enter your management key. On a trusted device, optionally select **Remember on this device** (`Запомнить на этом устройстве`). This requires HTTPS or localhost and browser storage. The browser stores the encrypted credential and a non-exportable encryption key in IndexedDB. Anyone using the same browser profile can reopen the plugin. Signing out clears the remembered login and leaves background monitoring active.
+Open **Account Watcher** in the CLIProxyAPI Management Center and enter your management key. On a trusted device, optionally select **Remember me on this device**. This requires HTTPS or localhost and browser storage. The browser stores the encrypted credential and a non-exportable encryption key in IndexedDB. Anyone using the same browser profile can reopen the plugin. Signing out clears the remembered login and leaves background monitoring active.
 
-For background monitoring, open **Settings** (`Настройки`) and check the Management API address. Use a loopback address such as `http://127.0.0.1:8317` or the exact scheme, IP address and port detected by `install.sh` from the CPA listener. The IP must belong to a local interface on the CPA server. Omit the URL path. Rerun the installer after changing the listener or upgrading from a loopback-only installer. Click **Use sign-in key** (`Использовать ключ входа`), or enter another management key and click `Проверить и сохранить`. The saved address takes precedence over `ACCOUNT_WATCHER_CPA_URL` and the installer default.
+For background monitoring, open **Settings** and check the Management API address. Use a loopback address such as `http://127.0.0.1:8317` or the exact scheme, IP address and port detected by `install.sh` from the CPA listener. The IP must belong to a local interface on the CPA server. Omit the URL path. Rerun the installer after changing the listener or upgrading from a loopback-only installer. Click **Use sign-in key**, or enter another management key and click **Verify and save**. The saved address takes precedence over `ACCOUNT_WATCHER_CPA_URL` and the installer default.
 
-The plugin verifies account access before saving the key in plaintext in `connection.json` (mode `0600`) on the CPA server. It takes effect immediately and survives restarts. Removing it with `Удалить ключ` restores the environment fallback, first `ACCOUNT_WATCHER_CPA_KEY`, then `MANAGEMENT_PASSWORD`. Restrict access to the data directory and its backups because they hold the management key, webhook credentials and bot tokens.
+The plugin verifies account access before saving the key in plaintext in `connection.json` (mode `0600`) on the CPA server. It takes effect immediately and survives restarts. **Reset connection** removes the saved address and key and restores the environment fallback, first `ACCOUNT_WATCHER_CPA_KEY`, then `MANAGEMENT_PASSWORD`. Restrict access to the data directory and its backups because they hold the management key, webhook credentials and bot tokens.
 
 ## Configure alerts
 
 Set the number of errors and a window in seconds. The plugin also alerts when an account enters a cooldown affecting at least one model. For quota alerts, enter up to ten distinct remaining-quota percentages, such as `30, 20, 10`.
 
-On the **Alerts** tab (`Алерты`), under `Получатели алертов`, add one or more recipients. Telegram uses a bot token and chat ID. Rocket.Chat alerts use an incoming webhook URL. A generic JSON webhook accepts an HTTPS URL and optional request headers. Click `Применить` to update the draft, then `Сохранить алерты` and use the paper plane button (**Test Connection**) to check delivery and see which accounts the plugin can read.
+On the **Alerts** tab, under **Alert recipients**, add one or more recipients. Telegram uses a bot token and chat ID. Rocket.Chat alerts use an incoming webhook URL. A generic JSON webhook accepts an HTTPS URL and optional request headers. Click **Apply** to update the draft, then **Save alerts** and use the paper plane button (**Test Connection**) to check delivery and see which accounts the plugin can read.
 
 ## Schedule PNG reports
 
-On the **PNG reports** tab (`PNG-сводки`), add chats, enable reports and click `Сохранить сводки`. Each tab saves independently. Each chat has a five-field cron expression and an IANA time zone. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
+On the **PNG reports** tab, add chats, enable reports and click **Save reports**. Each tab saves independently. Each chat has a five-field cron expression and an IANA time zone. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
 
 Use the switch beside a chat and save to pause or resume it without losing its settings. The paper plane beside the pencil sends a fresh PNG report to that saved, enabled chat immediately. Manual delivery works with scheduling off and leaves the next scheduled time unchanged.
 
@@ -75,28 +119,21 @@ Manual and scheduled reports omit disabled accounts. Enabled accounts on cooldow
 
 The plugin can monitor the credential accounts returned by the CPA Management API. CLIProxyAPI v8.1.20 does not include upstream keys declared in YAML in that credential list. Only errors attributable to an upstream account and classifiable from the usage callback are counted. A short model cooldown can end between polls. Alert counters and deduplication state start fresh after a restart.
 
-## Build and contribute
+## Build and release
 
-The build uses Docker with BuildKit. It runs `go vet` and race-enabled Go tests. In the integration test, a fresh CLIProxyAPI v8.1.20 instance running on glibc 2.17 installs the release ZIP from a local store registry and exercises alerts and reports against local fixtures.
-
-```sh
-docker build --platform linux/amd64 --target artifact --output type=local,dest=dist .
-```
-
-Use `--platform linux/arm64` and a separate output directory for an ARM64 build. If local ARM64 emulation reports a ThreadSanitizer VMA error, add `--build-arg GO_TEST_RACE=false`. The regular Go tests and CPA integration test still run. CI uses native runners with race detection enabled.
-
-Please include your CPA version, platform, steps to reproduce, and sanitized logs when reporting a bug. For changes to plugin behavior, update the relevant [OpenSpec requirements](openspec/specs/) and run the Docker checks.
-
-### Release packages
-
-[GitHub Actions](.github/workflows/ci.yml) builds and tests both architectures on standard Ubuntu runners and puts both ZIPs and a single `checksums.txt` in the downloadable `account-watcher-release` artifact. A tag such as `v0.6.2` supplies the archive version. To build a package locally, select the platform and give it a separate output directory:
+With Docker BuildKit, run the same Linux build and integration checks as CI. The `release` target exports a ZIP and checksums. The `artifact` target exports just the library.
 
 ```sh
-docker build --platform linux/arm64 --target release --build-arg RELEASE_VERSION=0.6.2 --output type=local,dest=dist/release/linux-arm64 .
+docker build --platform linux/amd64 --target release --output type=local,dest=dist/amd64 .
+node tests/ui_smoke.js
 ```
 
-Use a tag that matches the version in the plugin metadata. Attach both ZIPs and the combined `checksums.txt` to the GitHub release. Each ZIP includes the library and `install.sh` at its root and license notices for the binary. Follow the [official registry submission guide](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store/blob/main/README.md#adding-a-plugin) to request a store listing.
+Use `linux/arm64` and a separate output directory for ARM. Under emulation only, add `--build-arg GO_TEST_RACE=false` if ThreadSanitizer cannot map memory. The UI test requires Node.js 22+ and Chrome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the test scope.
+
+[GitHub Actions](https://github.com/Ujifman/cpa-account-watcher/actions/workflows/ci.yml) tests pushes and pull requests. Untagged builds report `0.0.0-dev`. To publish a stable release, push a new tag such as `v0.7.0` on the reviewed commit. CI strips the leading `v`, embeds `0.7.0` in the plugin and checks the version reported by CPA. After both native builds and browser tests pass, CI creates a GitHub Release for that tag with both ZIPs and a combined `checksums.txt`. A manual workflow run only builds artifacts.
 
 ## License
 
-Account Watcher is available under the [MIT License](LICENSE). See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
+[MIT](LICENSE). The ZIP includes third-party notices. See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
+
+PNG reports use Go fonts and subsets of [Noto Sans SC, TC and KR](https://github.com/google/fonts/tree/main/ofl) under the [SIL Open Font License](OFL.txt). The subsets cover the built-in translations. Some characters in custom labels may be unavailable.

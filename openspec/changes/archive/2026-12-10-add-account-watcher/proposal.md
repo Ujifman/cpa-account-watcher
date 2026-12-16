@@ -2,27 +2,27 @@
 
 ## Why
 
-Сбои отдельных аккаунтов CLIProxyAPI могут быть незаметны, пока прокси обслуживает трафик через другие аккаунты. Нужны уведомления о росте ошибок, частичной недоступности и приближении к исчерпанию доступной квоты.
+Individual CLIProxyAPI account failures can go unnoticed while the proxy serves traffic through other accounts. Administrators need alerts for rising failure counts, partial unavailability and approaching quota exhaustion.
 
 ## What Changes
 
-- Добавить нативный плагин Account Watcher с настройками в Management Center.
-- Считать ошибки каждого upstream-аккаунта в настраиваемом скользящем окне и уведомлять при достижении порога. Отдельно обнаруживать фактическую паузу хотя бы одной модели.
-- Уведомлять при пересечении до десяти порогов процента оставшейся квоты.
-- Отправлять события на список вебхуков с поддержкой JSON, Telegram и Rocket.Chat. Для каждого получателя предоставить Test Connection с отображаемыми именами найденных аккаунтов.
+- Add a native Account Watcher plugin with Management Center settings.
+- Count failures per upstream account over a configurable sliding window and alert at the threshold. Independently detect an actual pause of at least one model.
+- Alert when remaining quota crosses any of up to ten percentage thresholds.
+- Deliver events to a webhook list supporting JSON, Telegram and Rocket.Chat. Provide Test Connection for each recipient with the display names of detected accounts.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `account-health-alerts` — порог ошибок и фактические паузы моделей по аккаунтам.
-- `quota-threshold-alerts` — пороги остатка по доступным окнам квот аккаунтов.
-- `webhook-notifications` — настройки в Management Center, доставка и проверка получателей.
+- `account-health-alerts` covers account failure thresholds and observed model pauses.
+- `quota-threshold-alerts` covers thresholds for available account quota windows.
+- `webhook-notifications` covers Management Center settings, delivery and recipient testing.
 
 ### Modified Capabilities
 
-Нет.
+None.
 
 ## Impact
 
-Новый плагин использует SDK и доступную телеметрию CLIProxyAPI, защищённую страницу Management Center и исходящие HTTPS-вызовы. Изменения маршрутизации, сброс квот, синтетические запросы к моделям и изменения ядра CLIProxyAPI не входят в объём этого предложения.
+The plugin uses the CLIProxyAPI SDK and available telemetry, a protected Management Center page and outbound HTTPS requests. Routing changes, quota resets, synthetic model requests and CLIProxyAPI core changes are outside this proposal.

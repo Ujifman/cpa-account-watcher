@@ -2,29 +2,31 @@
 
 ## Purpose
 
-Контекстная справка объясняет поля и действия Account Watcher в месте, где администратор их использует.
+Account Watcher explains fields and actions where administrators use them.
 
 ## ADDED Requirements
 
-### Requirement: Справка у полей и действий
-Плагин SHALL показывать значок «?» рядом с каждым видимым полем и действием на странице подключения и настроек. Справка MUST объяснять назначение, формат или последствия действия. Текст MUST NOT включать сохранённые значения секретов.
+### Requirement: Help for fields and actions
 
-#### Scenario: Разные получатели
-- **WHEN** администратор добавляет получателя или меняет его тип
-- **THEN** подсказки есть у всех видимых полей и кнопок, включая Test Connection и действие удаления
-- **AND** скрытые поля и их подсказки не доступны для фокуса
+The plugin SHALL display a question mark icon next to every visible field and action on the connection and settings page. Help MUST explain the purpose, format or effect of each control. It MUST NOT include saved secret values.
 
-#### Scenario: Настройка расписания и авторизации
-- **WHEN** администратор открывает подсказку к cron или полю секрета
-- **THEN** подсказка объясняет формат cron или правило сохранения секрета без вывода сохранённого значения
+#### Scenario: Different recipients
+- **WHEN** the administrator adds a recipient or changes its type
+- **THEN** all visible fields and buttons have tooltips, including Test Connection and Delete
+- **AND** hidden fields and their tooltips cannot receive focus
 
-### Requirement: Справка доступна с мыши, клавиатуры и касанием
-Подсказка SHALL открываться при наведении, фокусе клавиатуры и нажатии на значок. Она SHALL закрываться по Escape или нажатию вне подсказки и оставаться доступной, пока указатель над значком или текстом. Открытие и закрытие MUST NOT менять данные формы, запускать сохранение, удаление или сетевую проверку.
+#### Scenario: Schedule and authentication settings
+- **WHEN** the administrator opens help for a cron or secret field
+- **THEN** the tooltip explains the cron format or the rules for saving the secret without revealing its saved value
 
-#### Scenario: Просмотр подсказки без сохранения
-- **WHEN** администратор открывает подсказку к кнопке сохранения, двигает указатель на текст и нажимает Escape
-- **THEN** подсказка остаётся открытой до Escape, данные формы не меняются, запрос на сохранение не выполняется
+### Requirement: Help by mouse, keyboard and touch
 
-#### Scenario: Узкий экран
-- **WHEN** администратор касается значка возле края экрана
-- **THEN** текст подсказки помещается по ширине, а повторное нажатие или касание вне подсказки закрывает её
+The tooltip SHALL open on hover, keyboard focus or icon activation. It SHALL close on Escape or an outside click and stay available while the pointer is over the icon or text. Opening and closing it MUST NOT change form data, save or delete anything, or trigger a network check.
+
+#### Scenario: Reading help without saving
+- **WHEN** the administrator opens help for Save, moves the pointer over the text and presses Escape
+- **THEN** the tooltip stays open until Escape, form data stays unchanged and the interface sends no save request
+
+#### Scenario: Narrow screen
+- **WHEN** the administrator taps an icon near the screen edge
+- **THEN** the tooltip fits the screen width and tapping the icon again or tapping outside closes it

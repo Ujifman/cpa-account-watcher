@@ -187,6 +187,19 @@ plugins:
 	if sc != 200 {
 		t.Fatalf("plugin settings route: %d %s", sc, raw)
 	}
+	if expected := os.Getenv("RELEASE_VERSION"); expected != "" {
+		sc, body := waitForCPA(t, base, "/v0/management/plugins")
+		var list struct {
+			Plugins []struct {
+				ID       string
+				Metadata struct{ Version string }
+			}
+		}
+		if sc != 200 || json.Unmarshal(body, &list) != nil || len(list.Plugins) != 1 ||
+			list.Plugins[0].ID != pluginID || list.Plugins[0].Metadata.Version != expected {
+			t.Fatalf("CPA did not report release version %s (status %d): %.500s", expected, sc, body)
+		}
+	}
 	if sc, _ = cpaRequest(t, base, "GET", settingsPath, "", nil); sc != 401 && sc != 403 {
 		t.Fatalf("protected router returned %d without a key", sc)
 	}

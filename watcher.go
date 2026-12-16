@@ -236,9 +236,9 @@ func (w *watcher) observeFailure(f observedFailure) {
 // account cannot accumulate separate counters before and after discovery.
 func (w *watcher) observeFailureLocked(now time.Time, f observedFailure) bool {
 	var key string
-	name := "Аккаунт с неизвестным именем"
+	name := messageText("unknownName")
 	if f.AccountIndex != "" {
-		name = "Аккаунт " + f.AccountIndex
+		name = messageText("account") + f.AccountIndex
 	}
 	if f.AccountID != "" {
 		key = "id:" + f.AccountID
@@ -267,7 +267,7 @@ func (w *watcher) observeFailureLocked(now time.Time, f observedFailure) bool {
 	}
 	if count, send := w.errors.failure(now, key, f.RequestID, f.At, w.cfg.ErrorThreshold, w.cfg.window()); send {
 		w.emit(alert{Type: "account_errors", Account: name, ObservedAt: now,
-			Text:    fmt.Sprintf("%s: %d ошибок за %s (порог %d).", name, count, w.cfg.window(), w.cfg.ErrorThreshold),
+			Text:    fmt.Sprintf(messageText("errors"), name, count, w.cfg.window(), w.cfg.ErrorThreshold),
 			Details: map[string]any{"count": count, "threshold": w.cfg.ErrorThreshold, "windowSeconds": w.cfg.ErrorWindowSeconds}})
 	}
 	return true
@@ -298,7 +298,7 @@ func (w *watcher) pollAccounts() {
 	for _, a := range accounts {
 		if key := accountKey(a); key != "" && w.pauses.pause(key, a.Paused) {
 			w.emit(alert{Type: "models_paused", Account: a.Name, ObservedAt: now,
-				Text: fmt.Sprintf("%s: хотя бы одна модель временно недоступна.", a.Name)})
+				Text: fmt.Sprintf(messageText("cooldown"), a.Name)})
 		}
 	}
 }
@@ -336,7 +336,7 @@ func (w *watcher) pollQuotas() {
 			crossed := state.quota(accountKey(a), q.Key, q.Remaining, q.MeasuredAt, q.ResetsAt, thresholds)
 			if len(crossed) > 0 {
 				w.emit(alert{Type: "quota_threshold", Account: a.Name, ObservedAt: q.MeasuredAt,
-					Text:    fmt.Sprintf("%s — %s: осталось %.2f%%, достигнуты пороги %v%%.", a.Name, q.Name, q.Remaining, crossed),
+					Text:    fmt.Sprintf(messageText("threshold"), a.Name, q.Name, q.Remaining, crossed),
 					Details: map[string]any{"window": q.Name, "remainingPercent": q.Remaining, "thresholds": crossed}})
 			}
 		}

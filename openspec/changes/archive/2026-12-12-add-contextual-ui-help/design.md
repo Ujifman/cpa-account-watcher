@@ -2,22 +2,22 @@
 
 ## Context
 
-Интерфейс Account Watcher встроен в плагин как одна страница. Поля получателей создаются из шаблонов, часть полей меняет видимость в зависимости от типа.
+Account Watcher embeds its interface as a single page. Templates create recipient fields and the selected recipient type determines which fields appear.
 
 ## Goals / Non-Goals
 
-**Goals:** Повторно использовать один механизм справки для полей и кнопок, не меняя их семантику и назначение.
+**Goals** Use one help mechanism for fields and buttons while preserving their meaning and purpose.
 
-**Non-Goals:** Менять компоновку страницы, настройки, API, правила алертов или расписание.
+**Non-Goals** Changes to the page layout, settings, API, alert rules or schedule.
 
 ## Decisions
 
-- Хранить русские описания рядом с разметкой элементов. Общий код добавляет кнопку «?» и связывает текст с меткой поля или кнопкой. Назначение кнопок справки ограничено открытием и закрытием подсказок.
-- Использовать встроенные CSS и JavaScript без внешних ресурсов. Одного атрибута title недостаточно для одинакового доступа с клавиатуры и касанием.
-- Обновлять справку при создании строки. Видимость справки меняется вместе с полем; отключённое действие может сохранять доступную подсказку о том, когда оно сработает.
+- Keep Russian descriptions next to the control markup. Shared code adds a question mark button and associates the text with the field label or action button. Help buttons only open and close tooltips.
+- Use embedded CSS and JavaScript without external resources. The `title` attribute alone cannot provide consistent keyboard and touch access.
+- Update help when creating a row. Show and hide help with its field. A disabled action can retain an accessible tooltip explaining when it becomes available.
 
 ## Risks / Trade-offs
 
-- Интерактивный значок внутри метки поля может изменить его состояние. Разместить кнопку справки рядом с меткой и явно связать метку с контролом.
-- Подсказка вблизи края может обрезаться. Ограничить её ширину и выбрать сторону по доступному месту. Сохранить возможность перевести указатель на текст и убрать подсказку по Escape.
-- Ошибки cron и правила работы с секретами остаются доступны существующим способом, независимо от подсказок.
+- An interactive icon inside a label can change the field's state. Place the help button next to the label and explicitly associate the label with its control.
+- The screen edge may clip a tooltip. Limit its width and choose a side with enough space. Allow users to move the pointer over the text and dismiss the tooltip with Escape.
+- Cron errors and rules for handling secrets remain available through existing controls independently of tooltips.
