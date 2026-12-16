@@ -16,10 +16,10 @@ FROM manylinux-${TARGETARCH} AS build
 COPY --from=go-toolchain /usr/local/go /usr/local/go
 ENV GOPATH=/go
 ENV PATH=/usr/local/go/bin:${PATH}
-WORKDIR /src
+WORKDIR /build
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
-COPY *.go ui.html report-*.ttf ./
+COPY src/ ./src/
 ARG GO_TEST_RACE=true
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go vet ./... && go test -race="$GO_TEST_RACE" ./...
@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     if [ "$RELEASE_VERSION" != 0.0.0-dev ]; then \
         [[ "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1; \
     fi && \
-    mkdir -p /out && CGO_ENABLED=1 go build -trimpath -ldflags="-X main.pluginVersion=$RELEASE_VERSION" -buildmode=c-shared -o /out/account-watcher.so . && \
+    mkdir -p /out && CGO_ENABLED=1 go build -trimpath -ldflags="-X main.pluginVersion=$RELEASE_VERSION" -buildmode=c-shared -o /out/account-watcher.so ./src && \
     getconf GNU_LIBC_VERSION | grep -Fx 'glibc 2.17' && \
     max_glibc="$(readelf --version-info /out/account-watcher.so | sed -n 's/.*Name: GLIBC_\([0-9.]*\).*/\1/p' | sort -V | tail -n 1)" && \
     test -n "$max_glibc" && printf 'Plugin requires glibc %s\n' "$max_glibc" && \
@@ -61,7 +61,7 @@ ENV CPA_TEST_BINARY=/usr/local/bin/CLIProxyAPI
 ENV CPA_TEST_PLUGIN=/out/account-watcher.so
 ENV CPA_TEST_RELEASE_DIR=/out/release
 RUN --network=none --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    go test -tags cpa_integration -v -run '^TestCPAIntegration$' -count=1 -timeout 150s
+    go test -tags cpa_integration -v -run '^TestCPAIntegration$' -count=1 -timeout 150s ./src
 
 FROM scratch AS artifact
 COPY --from=integration /out/account-watcher.so /account-watcher.so

@@ -9,7 +9,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 
-ROOT = Path(__file__).resolve().parents[1]
+SRC = Path(__file__).resolve().parents[1] / "src"
 SOURCES = {
     "KR": "194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252",
     "SC": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
@@ -18,7 +18,7 @@ SOURCES = {
 
 
 def build(directory):
-    chars = set(map(ord, (ROOT / "language.go").read_text(encoding="utf-8") + "…—"))
+    chars = set(map(ord, (SRC / "language.go").read_text(encoding="utf-8") + "…—"))
     for start, stop in ((32, 127), (0xA0, 0x180), (0x400, 0x500), (0x1EA0, 0x1EFA)):
         chars.update(range(start, stop))
     for region, digest in SOURCES.items():
@@ -32,7 +32,7 @@ def build(directory):
         font = TTFont(path, recalcTimestamp=False)
         subsetter.subset(font)
         instantiateVariableFont(font, {"wght": 500}, inplace=True)
-        font.save(ROOT / f"report-{region}.ttf")
+        font.save(SRC / f"report-{region}.ttf")
 
 
 if __name__ == "__main__":

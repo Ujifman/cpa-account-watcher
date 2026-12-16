@@ -5,7 +5,7 @@ const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
-const ui = readFileSync(join(__dirname, '..', 'ui.html'), 'utf8');
+const ui = readFileSync(join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const test = readFileSync(join(__dirname, 'ui_help_smoke.js'), 'utf8');
 const profile = mkdtempSync(join(tmpdir(), 'account-watcher-ui-'));
 const page = ui.replace('</body>', () => `<script>
