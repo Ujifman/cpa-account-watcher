@@ -247,7 +247,8 @@
  choose('ru');
  assert(!$('reports-save') && $('editor-submit').textContent.trim() === 'Сохранить', 'Лишнее сохранение сводок');
  const beforeCreate = requests.length;
- const created = new Promise(resolve => {
+ // A queued close event can belong to a previously cancelled edit.
+ const waitForEditorClose = () => new Promise(resolve => {
   const observer = new MutationObserver(() => {
    if ($('editor').open) return;
    observer.disconnect();
@@ -255,6 +256,7 @@
   });
   observer.observe($('editor'), {attributes:true, attributeFilter:['open']});
  });
+ const created = waitForEditorClose();
  $('editor-form').requestSubmit();
  await created;
  assert(requests.length === beforeCreate + 1 && requests.at(-1).method === 'PUT' &&
@@ -390,7 +392,7 @@
  value('data-field','name','Telegram');
  value('data-field','chatId','-10042');
  value('data-field','botToken','111:fixture-token');
- const editorClosed = new Promise(resolve => $('editor').addEventListener('close',resolve,{once:true}));
+ const editorClosed = waitForEditorClose();
  $('editor-submit').click();
  await editorClosed;
  const telegram = selector => $('recipients').lastElementChild.querySelector(selector);

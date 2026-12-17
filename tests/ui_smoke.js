@@ -1,6 +1,6 @@
 // Run with Node.js and Chrome. Set CHROME_BIN if Chrome is outside PATH.
 const { spawn } = require('node:child_process');
-const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rm } = require('node:fs');
 const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -54,6 +54,11 @@ server.listen(0, '127.0.0.1', () => {
   browser.on('error', finish);
   browser.on('close', () => {
     finish('Chrome exited before the UI smoke test completed');
-    rmSync(profile, {recursive:true, force:true, maxRetries:5});
+    // Chrome subprocesses may still write files after the main process exits.
+    rm(profile, {recursive:true, force:true, maxRetries:10, retryDelay:100}, error => {
+      if (!error) return;
+      console.error('Chrome profile cleanup failed:', error);
+      process.exitCode = 1;
+    });
   });
 });
