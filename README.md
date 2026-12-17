@@ -127,11 +127,13 @@ Set the number of errors and a window in seconds. The plugin also alerts when an
 
 Click **Save thresholds** to apply the rules. Under **Alert recipients**, add one or more recipients. Telegram uses a bot token and chat ID. Rocket.Chat alerts use an incoming webhook URL. A generic JSON webhook accepts an HTTPS URL and optional request headers. Click **Save** in the dialog to update the recipient immediately. Use the paper plane button to check delivery and see which accounts the plugin can read. Confirming deletion removes a recipient immediately.
 
-## Schedule PNG reports
+## Scheduled quotas
 
-On the **PNG reports** tab, click **Save** in the dialog to add or update a chat. The schedule switch takes effect immediately. Removing a chat requires confirmation and takes effect when you confirm. Each chat has a five-field cron expression and an IANA time zone. Open the time zone list and type part of a city or region to filter it. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
+On the **Scheduled quotas** tab, click **Save** in the dialog to add or update a chat. Each active chat starts sending at its next scheduled time. Confirm deletion to remove a chat immediately. Each chat has a five-field cron expression and an IANA time zone. Open the time zone list and type part of a city or region to filter it. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. An empty list sends nothing. Missed runs are skipped.
 
-Use the switch beside a chat to pause or resume it without losing its settings. The paper plane beside the pencil sends a fresh PNG report to that saved, enabled chat immediately. Manual delivery works with scheduling off and leaves the next scheduled time unchanged.
+Use the switch beside a chat to pause or resume it without losing its settings. The paper plane beside the pencil sends a fresh PNG report to that saved, enabled chat immediately. Manual delivery leaves the next scheduled time unchanged.
+
+**Upgrading from an earlier version.** Account Watcher ignores the old global `enabled` flag in `reports.json`. All active chats resume automatically even if you previously turned off scheduling. Pause individual chats before upgrading if you want to keep them silent.
 
 - **Telegram** needs a chat ID and a bot token with permission to post photos.
 - **Rocket.Chat** needs the HTTPS server URL, room ID, user ID, and a token with permission to upload files to that room. Configure [protected file storage](https://docs.rocket.chat/docs/file-storage) when report contents should be available only to room members.

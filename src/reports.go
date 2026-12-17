@@ -100,7 +100,7 @@ func (r *scheduledReports) sendNow(req managementRequest) managementResponse {
 	chat := r.cfg.Recipients[index]
 	if chat.Disabled {
 		r.mu.Unlock()
-		return apiError(409, "Чат выключен. Включите его и сохраните настройки.")
+		return apiError(409, "Чат выключен. Включите его для отправки.")
 	}
 	r.scheduler.mu.Lock()
 	ctx, ok := r.scheduler.beginLocked(chat, true)
@@ -131,7 +131,7 @@ func (r *scheduledReports) manage(req managementRequest) managementResponse {
 	case "GET":
 		return apiJSON(200, r.cfg.public(time.Now()))
 	case "PUT":
-		var input reportSettings
+		var input reportSettingsInput
 		if err := decodeJSON(req.Body, &input); err != nil {
 			return apiError(400, err.Error())
 		}

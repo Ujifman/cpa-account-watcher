@@ -35,8 +35,13 @@ type scheduledRecipient struct {
 }
 
 type reportSettings struct {
-	Enabled    bool                 `json:"enabled"`
 	Recipients []scheduledRecipient `json:"recipients"`
+}
+
+// Older files and clients include a global flag. Only per-chat pauses apply.
+type reportSettingsInput struct {
+	reportSettings
+	LegacyEnabled bool `json:"enabled"`
 }
 
 func loadReportSettings(path string) (reportSettings, error) {
@@ -52,7 +57,7 @@ func loadReportSettings(path string) (reportSettings, error) {
 	if err != nil {
 		return reportSettings{}, errors.New("не удалось прочитать настройки сводок")
 	}
-	var saved *reportSettings
+	var saved *reportSettingsInput
 	if err := decodeJSON(raw, &saved); err != nil || saved == nil {
 		return reportSettings{}, errors.New("некорректный файл настроек сводок")
 	}
@@ -206,15 +211,14 @@ type publicScheduledRecipient struct {
 
 func (s reportSettings) public(now time.Time) any {
 	result := struct {
-		Enabled    bool                       `json:"enabled"`
 		Recipients []publicScheduledRecipient `json:"recipients"`
-	}{s.Enabled, make([]publicScheduledRecipient, 0, len(s.Recipients))}
+	}{make([]publicScheduledRecipient, 0, len(s.Recipients))}
 	for _, r := range s.Recipients {
 		p := publicScheduledRecipient{
 			ID: r.ID, Disabled: r.Disabled, Name: r.Name, Type: r.Type, Cron: r.Cron, Timezone: r.Timezone,
 			ChatID: r.ChatID, RoomID: r.RoomID, UserID: r.UserID,
 		}
-		if s.Enabled && !r.Disabled {
+		if !r.Disabled {
 			if schedule, err := parseReportSchedule(r); err == nil {
 				if next := schedule.Next(now.In(schedule.Location)); !next.IsZero() {
 					p.NextRun = next.Format(time.RFC3339)

@@ -127,7 +127,6 @@
       .buttons,
       .section-head,
       .pagehead,
-      .mode,
       .identity,
       .tab,
       .action {
@@ -246,8 +245,7 @@
         color: var(--text-secondary);
       }
       .pagehead,
-      .section-head,
-      .mode {
+      .section-head {
         justify-content: space-between;
         gap: 16px;
       }
@@ -419,13 +417,6 @@
       footer {
         padding: 2px 2px 22px;
         font-size: 13px;
-      }
-      .mode {
-        margin-bottom: 0;
-      }
-      .mode p {
-        font-size: 13px;
-        margin-top: 3px;
       }
       .switch {
         appearance: none;
@@ -600,9 +591,6 @@
         }
         .row .identity {
           grid-column: 1;
-        }
-        .mode {
-          flex-wrap: wrap;
         }
         .tabs {
           gap: 4px;
@@ -917,24 +905,6 @@
           </button>
           <form id="reports-form" hidden>
             <fieldset>
-              <section class="card mode">
-                <div>
-                  <h2 data-i18n="schedule"></h2>
-                  <p data-i18n="refresh"></p>
-                </div>
-                <label
-                  class="checkbox"
-                  data-tip="scheduleHelp"
-                >
-                  <input
-                    class="switch"
-                    id="reports-enabled"
-                    type="checkbox"
-                    role="switch"
-                    data-label="schedule"
-                  />
-                </label>
-              </section>
               <section class="card">
                 <div class="section-head">
                   <h2>
@@ -960,7 +930,10 @@
                 <div id="report-recipients" class="list"></div>
               </section>
             </fieldset>
-            <footer data-i18n="zoneNote"></footer>
+            <footer>
+              <span data-i18n="refresh"></span>
+              <span data-i18n="zoneNote"></span>
+            </footer>
           </form>
           <output id="reports-result" aria-live="polite"></output>
         </section>
@@ -1239,7 +1212,7 @@
           alertsHelp: "View alert thresholds and recipients.",
           alerts: "Alerts",
           reportsHelp: "View report schedules, chats and upcoming runs.",
-          reports: "PNG reports",
+          reports: "Scheduled quotas",
           thresholds: "Errors and quotas",
           thresholdHelp: "Number of errors on one account within the window that trigger an alert, e.g. 5.",
           threshold: "Error threshold",
@@ -1257,9 +1230,7 @@
           confirmDelete: "Delete this recipient?",
           reloadHelp: "Reload report settings without sending messages.",
           reload: "Retry loading",
-          schedule: "Send on schedule",
           refresh: "Quotas for enabled accounts refresh before delivery.",
-          scheduleHelp: "Switch scheduling on or off immediately for active chats. Manual delivery works with scheduling off.",
           chats: "Report chats",
           addChatHelp: "Add a chat with its own report schedule.",
           addChat: "Add chat",
@@ -1366,7 +1337,6 @@
           reportsFailed: "Reports could not be saved.",
           saveFailed: "Settings could not be saved.",
           disabled: "Chat disabled",
-          scheduleOff: "Schedule disabled",
           noNext: "No upcoming run",
           loading: "Loading report settings…",
           reportsError: "Could not load report settings.",
@@ -1417,7 +1387,7 @@
           alertsHelp: "查看告警阈值和接收人。",
           alerts: "告警",
           reportsHelp: "查看报告计划、聊天和下次发送时间。",
-          reports: "PNG 报告",
+          reports: "定时配额报告",
           thresholds: "错误与配额",
           thresholdHelp: "窗口内单个账号触发告警所需的错误次数，例如 5 次。",
           threshold: "错误阈值",
@@ -1435,9 +1405,7 @@
           confirmDelete: "删除此接收人？",
           reloadHelp: "重新加载报告设置，不发送消息。",
           reload: "重新加载",
-          schedule: "定时发送",
           refresh: "发送前会刷新已启用账号的配额。",
-          scheduleHelp: "立即开启或关闭已启用聊天的定时发送。关闭后仍可手动发送。",
           chats: "报告聊天",
           addChatHelp: "添加带独立报告计划的聊天。",
           addChat: "添加聊天",
@@ -1544,7 +1512,6 @@
           reportsFailed: "报告保存失败。",
           saveFailed: "设置保存失败。",
           disabled: "聊天已停用",
-          scheduleOff: "计划已停用",
           noNext: "没有计划运行",
           loading: "正在加载报告设置…",
           reportsError: "无法加载报告设置。",
@@ -1595,7 +1562,7 @@
           alertsHelp: "檢視警示門檻和收件者。",
           alerts: "警示",
           reportsHelp: "檢視報告排程、聊天室和下次傳送時間。",
-          reports: "PNG 報告",
+          reports: "定時配額報告",
           thresholds: "錯誤與配額",
           thresholdHelp: "時間範圍內單一帳號觸發警示所需的錯誤次數，例如 5 次。",
           threshold: "錯誤門檻",
@@ -1613,9 +1580,7 @@
           confirmDelete: "刪除此收件者？",
           reloadHelp: "重新載入報告設定，不傳送訊息。",
           reload: "重新載入",
-          schedule: "依排程傳送",
           refresh: "傳送前會更新已啟用帳號的配額。",
-          scheduleHelp: "立即開啟或關閉已啟用聊天室的排程傳送。關閉後仍可手動傳送。",
           chats: "報告聊天室",
           addChatHelp: "新增有獨立報告排程的聊天室。",
           addChat: "新增聊天室",
@@ -1722,7 +1687,6 @@
           reportsFailed: "報告儲存失敗。",
           saveFailed: "設定儲存失敗。",
           disabled: "聊天室已停用",
-          scheduleOff: "排程已停用",
           noNext: "沒有預定執行",
           loading: "正在載入報告設定…",
           reportsError: "無法載入報告設定。",
@@ -1773,7 +1737,7 @@
           alertsHelp: "Xem ngưỡng và người nhận cảnh báo.",
           alerts: "Cảnh báo",
           reportsHelp: "Xem lịch báo cáo, cuộc trò chuyện và lần chạy tiếp theo.",
-          reports: "Báo cáo PNG",
+          reports: "Hạn mức theo lịch",
           thresholds: "Lỗi và hạn mức",
           thresholdHelp: "Số lỗi của một tài khoản trong khoảng thời gian để kích hoạt cảnh báo, ví dụ 5.",
           threshold: "Ngưỡng lỗi",
@@ -1791,9 +1755,7 @@
           confirmDelete: "Xóa người nhận này?",
           reloadHelp: "Tải lại cài đặt báo cáo mà không gửi tin nhắn.",
           reload: "Tải lại",
-          schedule: "Gửi theo lịch",
           refresh: "Hạn mức các tài khoản đang bật được cập nhật trước khi gửi.",
-          scheduleHelp: "Bật hoặc tắt ngay lịch gửi cho các cuộc trò chuyện đang hoạt động. Bạn vẫn có thể gửi thủ công khi tắt lịch.",
           chats: "Cuộc trò chuyện nhận báo cáo",
           addChatHelp: "Thêm cuộc trò chuyện có lịch báo cáo riêng.",
           addChat: "Thêm cuộc trò chuyện",
@@ -1900,7 +1862,6 @@
           reportsFailed: "Không lưu được báo cáo.",
           saveFailed: "Không lưu được cài đặt.",
           disabled: "Đã tắt cuộc trò chuyện",
-          scheduleOff: "Đã tắt lịch",
           noNext: "Chưa có lịch chạy",
           loading: "Đang tải cài đặt báo cáo…",
           reportsError: "Không tải được cài đặt báo cáo.",
@@ -1951,7 +1912,7 @@
           alertsHelp: "알림 기준과 수신자를 봅니다.",
           alerts: "알림",
           reportsHelp: "보고서 일정, 채팅, 다음 실행 시간을 봅니다.",
-          reports: "PNG 보고서",
+          reports: "예약 할당량 보고서",
           thresholds: "오류 및 할당량",
           thresholdHelp: "시간 범위 내 한 계정에서 알림을 발생시키는 오류 수입니다. 예를 들어 5회입니다.",
           threshold: "오류 기준",
@@ -1969,9 +1930,7 @@
           confirmDelete: "이 수신자를 삭제할까요?",
           reloadHelp: "메시지 전송 없이 보고서 설정을 다시 불러옵니다.",
           reload: "다시 불러오기",
-          schedule: "예약 전송",
           refresh: "전송 전에 활성 계정의 할당량을 새로 고칩니다.",
-          scheduleHelp: "활성 채팅의 예약 전송을 즉시 켜거나 끕니다. 예약을 꺼도 수동 전송은 가능합니다.",
           chats: "보고서 채팅",
           addChatHelp: "개별 보고서 일정이 있는 채팅을 추가합니다.",
           addChat: "채팅 추가",
@@ -2078,7 +2037,6 @@
           reportsFailed: "보고서 저장 실패.",
           saveFailed: "설정 저장 실패.",
           disabled: "채팅 꺼짐",
-          scheduleOff: "예약 꺼짐",
           noNext: "예약 없음",
           loading: "보고서 설정 불러오는 중…",
           reportsError: "보고서 설정을 불러오지 못했습니다.",
@@ -2129,7 +2087,7 @@
           alertsHelp: "Uyarı eşiklerini ve alıcıları gösterir.",
           alerts: "Uyarılar",
           reportsHelp: "Rapor zamanlamalarını, sohbetleri ve sonraki çalıştırmaları gösterir.",
-          reports: "PNG raporları",
+          reports: "Zamanlanmış kotalar",
           thresholds: "Hatalar ve kotalar",
           thresholdHelp: "Belirlenen sürede bir hesapta uyarıyı tetikleyen hata sayısı, örneğin 5.",
           threshold: "Hata eşiği",
@@ -2147,9 +2105,7 @@
           confirmDelete: "Bu alıcı silinsin mi?",
           reloadHelp: "Mesaj göndermeden rapor ayarlarını yeniden yükler.",
           reload: "Yeniden yükle",
-          schedule: "Zamanlanmış gönderim",
           refresh: "Gönderimden önce etkin hesapların kotaları yenilenir.",
-          scheduleHelp: "Etkin sohbetlerin zamanlamasını hemen açar veya kapatır. Zamanlama kapalıyken de elle gönderebilirsiniz.",
           chats: "Rapor sohbetleri",
           addChatHelp: "Kendi rapor takvimi olan bir sohbet ekler.",
           addChat: "Sohbet ekle",
@@ -2256,7 +2212,6 @@
           reportsFailed: "Raporlar kaydedilemedi.",
           saveFailed: "Ayarlar kaydedilemedi.",
           disabled: "Sohbet devre dışı",
-          scheduleOff: "Zamanlama kapalı",
           noNext: "Planlanmış çalışma yok",
           loading: "Rapor ayarları yükleniyor…",
           reportsError: "Rapor ayarları yüklenemedi.",
@@ -2307,7 +2262,7 @@
           alertsHelp: "Показать пороги и получателей алертов.",
           alerts: "Алерты",
           reportsHelp: "Показать настройки плановых сводок, чаты и ближайшие запуски.",
-          reports: "PNG-сводки",
+          reports: "Квоты по расписанию",
           thresholds: "Ошибки и квоты",
           thresholdHelp: "Сколько ошибок одного аккаунта в пределах окна нужно для алерта. Например, 5 ошибок.",
           threshold: "Порог ошибок",
@@ -2325,9 +2280,7 @@
           confirmDelete: "Удалить получателя?",
           reloadHelp: "Повторно запрашивает настройки сводок без отправки сообщений.",
           reload: "Повторить загрузку",
-          schedule: "Отправлять по расписанию",
           refresh: "Перед отправкой обновляем квоты включённых аккаунтов.",
-          scheduleHelp: "Сразу включает или выключает расписание для активных чатов. Отправить сводку вручную можно и без расписания.",
           chats: "Чаты для сводок",
           addChatHelp: "Добавляет чат для плановых сводок со своим расписанием.",
           addChat: "Добавить чат",
@@ -2434,7 +2387,6 @@
           reportsFailed: "Сводки не сохранены.",
           saveFailed: "Настройки не сохранены.",
           disabled: "Чат выключен",
-          scheduleOff: "Расписание выключено",
           noNext: "Нет запланированного запуска",
           loading: "Загружаем настройки сводок…",
           reportsError: "Не удалось прочитать настройки сводок.",
@@ -2827,7 +2779,6 @@
       const reportForm = byId('reports-form');
       const editor = byId('editor');
       const editorFields = byId('editor-fields');
-      const enabled = byId('reports-enabled');
       const channels = { telegram: 'Telegram', rocketchat: 'Rocket.Chat' };
       const alerts = {
         rows,
@@ -2862,7 +2813,6 @@
         alerts.save.disabled = false;
         setLabel(alerts.result, 'dirty');
       };
-      enabled.onchange = () => saveSwitch(enabled, reports.items);
 
       function updateAlertTest(row, item) {
         const state = alertTests.get(item.id);
@@ -3314,7 +3264,7 @@
 
       async function saveReports(items) {
         const recipients = items.map(({ nextRun, ...item }) => item);
-        showReportSettings(await api('/reports/settings', 'PUT', { enabled: enabled.checked, recipients }));
+        showReportSettings(await api('/reports/settings', 'PUT', { recipients }));
         setLabel(reports.result, 'reportsSaved');
       }
 
@@ -3367,7 +3317,6 @@
           const next = reports.rows.children[index].querySelector('.next-report');
           next.classList.toggle('paused', !!item.disabled);
           if (item.disabled) next.textContent = t('disabled');
-          else if (!enabled.checked) next.textContent = t('scheduleOff');
           else if (!item.nextRun) next.textContent = t('noNext');
           else {
             try {
@@ -3411,7 +3360,6 @@
 
       function showReportSettings(settings) {
         reportRevision++;
-        enabled.checked = settings.enabled;
         reports.items = settings.recipients;
         render(reports);
         reportForm.hidden = false;

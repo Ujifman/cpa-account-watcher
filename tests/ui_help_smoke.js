@@ -52,7 +52,7 @@
  }
  const requests = [];
  const alerts = {errorThreshold:5,errorWindowSeconds:600,quotaRemainingThresholds:[30,20,10],webhooks:[]};
- let reports = {enabled:true,recipients:[]};
+ let reports = {recipients:[]};
  let firstReportRead = true;
  let rejectSave = false;
  let testReply = {accountRead:{status:'ok', names:['example']}, delivery:{status:'accepted'}};
@@ -273,7 +273,9 @@
  test.dispatchEvent(new PointerEvent('pointerleave'));
  assert(tooltip.hidden, 'Справка не закрылась после ухода указателя');
  $('reports-tab').click();
- const checkbox = $('reports-enabled');
+ assert(!$('reports-enabled') && $('reports-tab').textContent.trim() === 'Квоты по расписанию',
+  'Лишний переключатель или неверное название вкладки');
+ const checkbox = $('report-recipients').querySelector('.chat-enabled');
  const enabled = checkbox.checked;
  hover(checkbox);
  assert(checkbox.checked === enabled, 'Наведение изменило выключатель');
@@ -292,7 +294,7 @@
  choose('ru');
  assert(!chat('.test').disabled && chat('.chat-enabled').checked, 'Неверное состояние нового чата');
  const savedReports = requests.at(-1).body;
- assert(savedReports.recipients[0].timezone === 'Europe/Moscow' && !('webhooks' in savedReports), 'Неверные настройки сводок');
+ assert(savedReports.recipients[0].timezone === 'Europe/Moscow' && !('webhooks' in savedReports) && !('enabled' in savedReports), 'Неверные настройки сводок');
  chat('.edit').click();
  assert($('zone-value').textContent === 'Europe/Moscow', 'Потерян часовой пояс при редактировании');
  value('data-report','cron','0 35 * * *');
@@ -332,7 +334,7 @@
  assert(chat('output').textContent.includes('отправлена'), 'Нет результата отправки');
  function switchReport(control) {
   control.click();
-  const fields = checkbox.closest('fieldset');
+  const fields = control.closest('fieldset');
   assert(fields.disabled, 'Возможна параллельная запись сводок');
   return new Promise(resolve => {
    const observer = new MutationObserver(() => {
@@ -344,14 +346,13 @@
   });
  }
  rejectSave = true;
- for (const control of [checkbox, chat('.chat-enabled')]) {
-  const before = requests.length;
-  const pendingSwitch = switchReport(control);
-  checkbox.click();
-  await pendingSwitch;
-  assert(requests.length === before + 1 && control.checked && !checkbox.matches(':disabled') &&
-   $('reports-result').textContent.includes('fixture error'), 'Ошибка переключения не восстановила настройки');
- }
+ const control = chat('.chat-enabled');
+ const before = requests.length;
+ const pendingSwitch = switchReport(control);
+ control.click();
+ await pendingSwitch;
+ assert(requests.length === before + 1 && control.checked && !control.matches(':disabled') &&
+  $('reports-result').textContent.includes('fixture error'), 'Ошибка переключения не восстановила настройки');
  rejectSave = false;
  await switchReport(chat('.chat-enabled'));
  assert(chat('.test').disabled && chat('.next-report').textContent.includes('выключен'), 'Пауза не отражена в строке');
@@ -360,11 +361,6 @@
  assert(chat('.test').matches(':disabled'), 'Чат доступен до сохранения включения');
  await resume;
  assert(!reports.recipients[0].disabled && !chat('.test').disabled, 'Чат не возобновлён');
- await switchReport(checkbox);
- assert(!chat('.test').disabled && !reports.enabled && !reports.recipients[0].disabled,
-  'Общее расписание блокирует ручной запуск или чат не возобновлён');
- await switchReport(checkbox);
- assert(reports.enabled, 'Расписание не включилось');
  const beforeRemoval = requests.length;
  chat('.remove').click();
  assert($('delete-dialog').open && $('delete-name').textContent === 'Сводка', 'Нет подтверждения удаления чата');
@@ -378,7 +374,7 @@
   $('delete-dialog').querySelector('output').textContent.includes('fixture error'), 'Потеря чата после ошибки');
  rejectSave = false;
  await $('delete-confirm').onclick();
- assert(!$('delete-dialog').open && !reports.recipients.length && reports.enabled && !chat('.test') &&
+ assert(!$('delete-dialog').open && !reports.recipients.length && !chat('.test') &&
   $('threshold').value === '8' && alerts.errorThreshold === 5, 'Удаление чата затронуло другие настройки');
  $('alerts-tab').click();
  hook.querySelector('.edit').click();

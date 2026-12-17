@@ -238,10 +238,10 @@ plugins:
 	}
 	saveConnection(reports.management.URL)
 	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
-	if sc != 200 || !bytes.Contains(raw, []byte(`"enabled":false`)) || !bytes.Contains(raw, []byte(`"recipients":[]`)) {
-		t.Fatalf("reports not disabled by default: %d %s", sc, raw)
+	if sc != 200 || bytes.Contains(raw, []byte(`"enabled":`)) || !bytes.Contains(raw, []byte(`"recipients":[]`)) {
+		t.Fatalf("expected empty reports by default: %d %s", sc, raw)
 	}
-	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(false))
+	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(true))
 	checkReportSave(t, sc, raw)
 	if sc, raw = cpaRequest(t, base, "GET", resourcePath, "", nil); sc != 200 || !bytes.Contains(raw, []byte("Test Connection")) {
 		t.Fatalf("plugin page: %d %s", sc, raw)
@@ -332,7 +332,7 @@ plugins:
 	}
 	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
 	checkReportSave(t, sc, raw)
-	if !bytes.Contains(raw, []byte("Healthy room")) || !bytes.Contains(raw, []byte(`"enabled":false`)) {
+	if !bytes.Contains(raw, []byte("Healthy room")) || bytes.Count(raw, []byte(`"disabled":true`)) != 3 {
 		t.Fatalf("scheduled reports settings did not survive restart: %d", sc)
 	}
 	if reports.quota.Load() != 0 {
@@ -355,22 +355,19 @@ plugins:
 	case <-time.After(5 * time.Second):
 		t.Fatal("streaming failure was not attributed")
 	}
-	invalid := bytes.Replace(reports.configuration(true), []byte(`"cron":"* * * * *"`), []byte(`"cron":"* * * * * *"`), 1)
+	invalid := bytes.Replace(reports.configuration(false), []byte(`"cron":"* * * * *"`), []byte(`"cron":"* * * * * *"`), 1)
 	if sc, _ = cpaRequest(t, base, "PUT", reportPath, "fixture-management", invalid); sc != 400 {
 		t.Fatalf("invalid cron returned %d, want 400", sc)
 	}
 	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
-	if sc != 200 || !bytes.Contains(raw, []byte(`"enabled":false`)) {
+	if sc != 200 || bytes.Count(raw, []byte(`"disabled":true`)) != 3 {
 		t.Fatal("invalid update changed the active schedule")
 	}
-	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(true))
+	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(false))
 	checkReportSave(t, sc, raw)
 	reports.expectReports(t)
 	reports.manual.Store(true)
 
-	// Ручной запуск должен работать и при выключенном общем расписании.
-	sc, raw = cpaRequest(t, base, "PUT", reportPath, "fixture-management", reports.configuration(false))
-	checkReportSave(t, sc, raw)
 	var saved struct {
 		Recipients []publicScheduledRecipient `json:"recipients"`
 	}

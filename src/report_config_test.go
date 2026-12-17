@@ -22,11 +22,11 @@ func TestReportSettingsFileAndPublicView(t *testing.T) {
 	}
 	path := filepath.Join(dir, "reports.json")
 	empty, err := loadReportSettings(path)
-	if err != nil || empty.Enabled || len(empty.Recipients) != 0 {
+	if err != nil || len(empty.Recipients) != 0 {
 		t.Fatalf("missing report file = %+v, %v", empty, err)
 	}
 
-	input := reportSettings{Enabled: true, Recipients: []scheduledRecipient{
+	input := reportSettings{Recipients: []scheduledRecipient{
 		{Name: " Телеграм ", Type: "telegram", Cron: " 0  9 * * 1-5 ", Timezone: "Europe/Moscow", ChatID: "-1234", BotToken: "123:telegramSecret"},
 		{Name: "Rocket", Type: "rocketchat", Cron: "0 18 * * *", ServerURL: "https://rocket.example/chat/", RoomID: "room-id", UserID: "user-id", AuthToken: "rocketSecret"},
 	}}
@@ -49,7 +49,7 @@ func TestReportSettingsFileAndPublicView(t *testing.T) {
 	} else if runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
 		t.Fatalf("file mode = %o, want 600", info.Mode().Perm())
 	}
-	invalid := reportSettings{Enabled: true, Recipients: []scheduledRecipient{tg, rc}}
+	invalid := reportSettings{Recipients: []scheduledRecipient{tg, rc}}
 	invalid.Recipients[1].Cron = "0 9 31 2 *"
 	if _, err := invalid.prepare(saved, now); !errors.Is(err, errReportValidation) {
 		t.Fatalf("invalid schedule update accepted: %v", err)
@@ -71,7 +71,9 @@ func TestReportSettingsFileAndPublicView(t *testing.T) {
 			t.Errorf("public settings missing %s", visible)
 		}
 	}
-	saved.Enabled = false
+	for i := range saved.Recipients {
+		saved.Recipients[i].Disabled = true
+	}
 	public, err = json.Marshal(saved.public(now))
 	if err != nil || strings.Count(string(public), `"nextRun":""`) != 2 {
 		t.Fatal("disabled recipients should have no next run")
@@ -79,7 +81,7 @@ func TestReportSettingsFileAndPublicView(t *testing.T) {
 	if err := saveReportSettings(path, saved); err != nil {
 		t.Fatal(err)
 	}
-	if read, err := loadReportSettings(path); err != nil || read.Enabled {
+	if read, err := loadReportSettings(path); err != nil || !reflect.DeepEqual(saved, read) {
 		t.Fatalf("disabled configuration not persisted: %v", err)
 	}
 	if read, err := os.ReadFile(oldPath); err != nil || string(read) != string(oldData) {
@@ -89,7 +91,7 @@ func TestReportSettingsFileAndPublicView(t *testing.T) {
 
 func TestReportSettingsRetainSecretsOnlyForSameDestination(t *testing.T) {
 	now := time.Now()
-	previous, err := (reportSettings{Enabled: true, Recipients: []scheduledRecipient{
+	previous, err := (reportSettings{Recipients: []scheduledRecipient{
 		{ID: "r", Name: "Rocket", Type: "rocketchat", Cron: "0 9 * * *", ServerURL: "https://rocket.example/chat", RoomID: "room", UserID: "user", AuthToken: "old-secret"},
 	}}).prepare(reportSettings{}, now)
 	if err != nil {
@@ -99,7 +101,7 @@ func TestReportSettingsRetainSecretsOnlyForSameDestination(t *testing.T) {
 	r.AuthToken, r.ServerURL, r.UserID = "", "", ""
 	r.Cron, r.RoomID = "10 9 * * *", "another-room"
 	prepare := func(r scheduledRecipient) (reportSettings, error) {
-		return (reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}}).prepare(previous, now)
+		return (reportSettings{Recipients: []scheduledRecipient{r}}).prepare(previous, now)
 	}
 	if retained, err := prepare(r); err != nil || retained.Recipients[0].AuthToken != "old-secret" {
 		t.Fatalf("unchanged server failed to retain credentials: %v", err)
@@ -162,7 +164,7 @@ func TestReportSettingsCronAndTimezones(t *testing.T) {
 		t.Run(tt.expr+"/"+tt.zone, func(t *testing.T) {
 			r := base
 			r.Cron, r.Timezone = tt.expr, tt.zone
-			cfg, err := (reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}}).prepare(reportSettings{}, now)
+			cfg, err := (reportSettings{Recipients: []scheduledRecipient{r}}).prepare(reportSettings{}, now)
 			if tt.want == "cron" || tt.want == "timezone" {
 				if !errors.Is(err, errReportValidation) || !strings.Contains(err.Error(), tt.want) {
 					t.Fatalf("error = %v, want validation error for %s", err, tt.want)

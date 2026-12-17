@@ -8,9 +8,9 @@ Administrators receive regular snapshots of CLIProxyAPI accounts and quotas in s
 
 ### Requirement: Independent controls and recipients
 
-The plugin SHALL provide a separate report switch and recipient list in the protected Management Center settings. Scheduled reports SHALL be off by default. Each recipient SHALL have a Telegram or Rocket.Chat delivery type, chat settings, schedule and time zone. These settings SHALL persist across restarts.
+The plugin SHALL list recipients on the Scheduled quotas tab (Квоты по расписанию in Russian) without a global switch. Each active chat SHALL run automatically at its next scheduled time. Each recipient SHALL have a Telegram or Rocket.Chat delivery type, chat settings, schedule and time zone. These settings SHALL persist across restarts.
 
-The interface SHALL persist confirmed chat edits and changes to either switch immediately without a tab-level save button.
+The interface SHALL persist confirmed chat edits and changes to a chat switch immediately without a tab-level save button.
 
 #### Scenario: Saving a new or edited chat
 - **WHEN** the administrator saves a chat in the editor
@@ -18,13 +18,18 @@ The interface SHALL persist confirmed chat edits and changes to either switch im
 - **AND** a failed save keeps the editor open with its input and an error while the saved list remains unchanged
 
 #### Scenario: Failed switch update
-- **WHEN** saving the global schedule switch or a chat switch fails
+- **WHEN** saving a chat switch fails
 - **THEN** the interface restores the previous switch state and shows an error
 
 #### Scenario: Independent controls
-- **WHEN** the administrator turns reports on or off
+- **WHEN** the administrator adds, pauses or removes a chat
 - **THEN** event alerts continue under their existing rules
-- **AND** turning reports off prevents new scheduled deliveries
+- **AND** no scheduled deliveries occur when no active chats remain
+
+#### Scenario: Upgrading existing schedules
+- **WHEN** a saved configuration or request includes the legacy enabled flag set to false
+- **THEN** the plugin SHALL ignore that flag and schedule all unpaused chats without a manual save
+- **AND** paused chats SHALL remain paused and have no next run
 
 #### Scenario: Deleting a chat
 - **WHEN** the administrator confirms removal of a saved chat in a separate dialog
@@ -47,7 +52,7 @@ The plugin SHALL provide a switch for each chat and a Send now action next to Ed
 
 #### Scenario: Sending before the next scheduled run
 - **WHEN** the administrator selects Send now for an enabled, saved chat
-- **THEN** the plugin fetches fresh data and sends a PNG only to that chat even if the global schedule is off
+- **THEN** the plugin fetches fresh data and sends a PNG only to that chat
 - **AND** the chat row shows the result and the next scheduled run stays unchanged
 - **AND** the plugin rejects another run while a manual or scheduled delivery to the same chat is in progress
 

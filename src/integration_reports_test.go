@@ -258,14 +258,14 @@ func telegramTestCert(t *testing.T) (tls.Certificate, []byte) {
 	return tls.Certificate{Certificate: [][]byte{raw}, PrivateKey: key}, raw
 }
 
-func (f *reportFixture) configuration(enabled bool) []byte {
+func (f *reportFixture) configuration(paused bool) []byte {
 	rocket := func(name, room string) scheduledRecipient {
-		return scheduledRecipient{Name: name, Type: "rocketchat", Cron: "* * * * *", Timezone: "UTC", ServerURL: f.rocket.URL,
+		return scheduledRecipient{Name: name, Disabled: paused, Type: "rocketchat", Cron: "* * * * *", Timezone: "UTC", ServerURL: f.rocket.URL,
 			RoomID: room, UserID: "fixture-user", AuthToken: "fixture-rocket-secret"}
 	}
-	body, _ := json.Marshal(reportSettings{Enabled: enabled, Recipients: []scheduledRecipient{
+	body, _ := json.Marshal(reportSettings{Recipients: []scheduledRecipient{
 		rocket("Broken room", "broken"), rocket("Healthy room", "good"),
-		{Name: "Telegram report", Type: "telegram", Cron: "* * * * *", Timezone: "UTC", ChatID: "-10042", BotToken: "111:fixture-token"},
+		{Name: "Telegram report", Disabled: paused, Type: "telegram", Cron: "* * * * *", Timezone: "UTC", ChatID: "-10042", BotToken: "111:fixture-token"},
 	}})
 	return body
 }

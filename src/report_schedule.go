@@ -85,23 +85,20 @@ func (s *reportScheduler) replace(cfg reportSettings) {
 		return
 	}
 	entries := make(map[string]*reportScheduleEntry)
-	if cfg.Enabled {
-		now := s.now()
-		for _, r := range cfg.Recipients {
-			if r.Disabled {
-				continue
-			}
-			if old := s.entries[r.ID]; old != nil && old.recipient == r {
-				entries[r.ID] = old
-				continue
-			}
-			if schedule, err := parseReportSchedule(r); err == nil {
-				entries[r.ID] = &reportScheduleEntry{r, schedule, schedule.Next(now.In(schedule.Location))}
-			}
+	now := s.now()
+	for _, r := range cfg.Recipients {
+		if r.Disabled {
+			continue
+		}
+		if old := s.entries[r.ID]; old != nil && old.recipient == r {
+			entries[r.ID] = old
+			continue
+		}
+		if schedule, err := parseReportSchedule(r); err == nil {
+			entries[r.ID] = &reportScheduleEntry{r, schedule, schedule.Next(now.In(schedule.Location))}
 		}
 	}
 	for id, job := range s.active {
-		// Ручной запуск зависит от настроек чата, но не от общего выключателя расписания.
 		if job.manual {
 			if !slices.Contains(cfg.Recipients, job.recipient) {
 				job.cancel()

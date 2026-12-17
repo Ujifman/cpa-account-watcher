@@ -95,7 +95,10 @@ func TestManualReportAndChatPause(t *testing.T) {
 	}
 	const chat = `"id":"ops","name":"Ops","type":"telegram","cron":"0 9 * * *"`
 	const send = `{"recipientId":"ops"}`
-	request("PUT", reportSettingsRoute, `{"enabled":false,"recipients":[{`+chat+`,"chatId":"42","botToken":"123:secret"}]}`, 200)
+	active := request("PUT", reportSettingsRoute, `{"enabled":false,"recipients":[{`+chat+`,"chatId":"42","botToken":"123:secret"}]}`, 200)
+	if strings.Contains(active, `"nextRun":""`) || strings.Contains(active, `"enabled"`) {
+		t.Fatal("legacy flag affected the active chat")
+	}
 	request("GET", reportSendRoute, "", 405)
 	request("POST", reportSendRoute, `{"recipientId":"ops","chatId":"99"}`, 400)
 	request("POST", reportSendRoute, `{"recipientId":"missing"}`, 404)
@@ -103,7 +106,7 @@ func TestManualReportAndChatPause(t *testing.T) {
 	if sender.calls != 1 || sender.chat.ChatID != "42" {
 		t.Fatal("manual send did not use only the saved chat")
 	}
-	paused := request("PUT", reportSettingsRoute, `{"enabled":true,"recipients":[{`+chat+`,"disabled":true}]}`, 200)
+	paused := request("PUT", reportSettingsRoute, `{"recipients":[{`+chat+`,"disabled":true}]}`, 200)
 	if !strings.Contains(paused, `"nextRun":""`) || !strings.Contains(paused, `"disabled":true`) {
 		t.Fatal("paused chat still has a next run")
 	}
@@ -112,7 +115,7 @@ func TestManualReportAndChatPause(t *testing.T) {
 		t.Fatal("paused chat or its token did not survive reload")
 	}
 	request("POST", reportSendRoute, send, 409)
-	resumed := request("PUT", reportSettingsRoute, `{"enabled":true,"recipients":[{`+chat+`,"disabled":false}]}`, 200)
+	resumed := request("PUT", reportSettingsRoute, `{"recipients":[{`+chat+`,"disabled":false}]}`, 200)
 	if strings.Contains(resumed, `"nextRun":""`) || sender.calls != 1 {
 		t.Fatal("pause or resume did not take effect")
 	}
@@ -185,7 +188,7 @@ func TestReportManagement(t *testing.T) {
 		return w.manage(managementRequest{Method: "PUT", Path: reportPath, Body: []byte(input)})
 	}
 	initial := get(reportPath)
-	if initial.StatusCode != 200 || !bytes.Contains(initial.Body, []byte(`"enabled":false`)) || !bytes.Contains(initial.Body, []byte(`"recipients":[]`)) {
+	if initial.StatusCode != 200 || bytes.Contains(initial.Body, []byte(`"enabled":`)) || !bytes.Contains(initial.Body, []byte(`"recipients":[]`)) {
 		t.Fatalf("unexpected defaults: %s", initial.Body)
 	}
 	alertPath := managementBase + "/settings"
@@ -225,7 +228,39 @@ func TestReportManagement(t *testing.T) {
 		t.Fatalf("save after stop returned %d", resp.StatusCode)
 	}
 	raw, err := os.ReadFile(path)
-	if err != nil || !json.Valid(raw) || !bytes.Contains(raw, []byte("fixture-secret")) {
+	if err != nil || !json.Valid(raw) || bytes.Contains(raw, []byte(`"enabled"`)) || !bytes.Contains(raw, []byte("fixture-secret")) {
 		t.Fatal("stopped update changed report settings")
+	}
+}
+
+func TestLegacyReportScheduleOnStartup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reports.json")
+	const legacy = `{"enabled":false,"recipients":[
+		{"id":"active","name":"Ops","type":"telegram","cron":"00 19 * * *","timezone":"Europe/Moscow","chatId":"42","botToken":"123:fixture"},
+		{"id":"paused","name":"Paused","type":"telegram","cron":"00 19 * * *","timezone":"Europe/Moscow","chatId":"43","botToken":"123:fixture","disabled":true}
+	]}`
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := loadReportSettings(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 17, 15, 59, 0, 0, time.UTC)
+	s := newReportSchedulerWithClock(t.Context(), nil, func() time.Time { return now })
+	defer s.stop()
+	s.replace(cfg)
+	entry := s.entries["active"]
+	if len(s.entries) != 1 || entry == nil || !entry.next.Equal(now.Add(time.Minute)) {
+		t.Fatal("expected only the active chat at 19:00 Moscow time")
+	}
+	public, err := json.Marshal(cfg.public(now))
+	if err != nil || !bytes.Contains(public, []byte(`"nextRun":"2026-12-17T19:00:00+03:00"`)) ||
+		bytes.Count(public, []byte(`"nextRun":""`)) != 1 {
+		t.Fatal("public schedule does not match the scheduler")
+	}
+	s.replace(reportSettings{})
+	if len(s.entries) != 0 || s.step() != 0 {
+		t.Fatal("empty list left scheduled work behind")
 	}
 }

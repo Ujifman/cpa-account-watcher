@@ -26,7 +26,7 @@ func TestReportSchedulerStepsAndSkipsMissedSlots(t *testing.T) {
 		b := scheduledRecipient{ID: "b", Type: "rocketchat", Cron: "2,4,10,12 9 * * *", Timezone: "UTC"}
 		paused := a
 		paused.ID, paused.Disabled = "paused", true
-		s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{a, b, paused}})
+		s.replace(reportSettings{Recipients: []scheduledRecipient{a, b, paused}})
 
 		step := func(minutes int, want string) {
 			t.Helper()
@@ -86,7 +86,7 @@ func TestReportSchedulerKeepsIDBusyUntilCanceledWorkReturns(t *testing.T) {
 		}()
 
 		r := scheduledRecipient{ID: "same", Cron: "* * * * *", Timezone: "UTC"}
-		replace := func() { s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}}) }
+		replace := func() { s.replace(reportSettings{Recipients: []scheduledRecipient{r}}) }
 		step := func(minutes int, want bool) {
 			t.Helper()
 			now = start.Add(time.Duration(minutes) * time.Minute)
@@ -147,7 +147,7 @@ func TestReportSchedulerTimerAndParentCancellation(t *testing.T) {
 		})
 		defer s.stop()
 		r := scheduledRecipient{ID: "timer", Cron: "* * * * *", Timezone: "UTC"}
-		s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}})
+		s.replace(reportSettings{Recipients: []scheduledRecipient{r}})
 		time.Sleep(time.Minute)
 		synctest.Wait()
 		select {
@@ -165,7 +165,7 @@ func TestReportSchedulerTimerAndParentCancellation(t *testing.T) {
 		default:
 			t.Fatal("parent cancellation did not reach running job")
 		}
-		s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}})
+		s.replace(reportSettings{Recipients: []scheduledRecipient{r}})
 		time.Sleep(time.Minute)
 		if len(invocations) != 0 {
 			t.Fatal("stopped scheduler accepted replacement")
@@ -175,14 +175,14 @@ func TestReportSchedulerTimerAndParentCancellation(t *testing.T) {
 
 func TestReportSchedulerManualSendAtCronBoundary(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		hold    time.Duration
-		disable bool
-		want    int
+		name   string
+		hold   time.Duration
+		remove bool
+		want   int
 	}{
 		{"finish within minute", 10 * time.Second, false, 1},
 		{"minute expired", time.Minute, false, 0},
-		{"schedule disabled", 10 * time.Second, true, 0},
+		{"chat removed", 10 * time.Second, true, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -192,7 +192,7 @@ func TestReportSchedulerManualSendAtCronBoundary(t *testing.T) {
 				})
 				defer s.stop()
 				r := scheduledRecipient{ID: "ops", Type: "telegram", Cron: "1 * * * *", Timezone: "Europe/Moscow"}
-				s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}})
+				s.replace(reportSettings{Recipients: []scheduledRecipient{r}})
 				s.mu.Lock()
 				due := s.entries[r.ID].next
 				_, ok := s.beginLocked(r, true)
@@ -203,7 +203,7 @@ func TestReportSchedulerManualSendAtCronBoundary(t *testing.T) {
 				time.Sleep(time.Until(due) + tc.hold)
 				synctest.Wait()
 				overlap := len(slots) != 0
-				if tc.disable {
+				if tc.remove {
 					s.replace(reportSettings{})
 				}
 				s.finish(r.ID)
@@ -227,7 +227,7 @@ func TestReportSchedulerLateWakeDuringMatchingMinute(t *testing.T) {
 		}, func() time.Time { return now })
 		defer s.stop()
 		r := scheduledRecipient{ID: "ops", Type: "rocketchat", Cron: "0,5 9 * * 1-5", Timezone: "Europe/Moscow"}
-		s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}})
+		s.replace(reportSettings{Recipients: []scheduledRecipient{r}})
 		now = now.Add(7*time.Minute + 15*time.Second)
 		s.step()
 		synctest.Wait()
