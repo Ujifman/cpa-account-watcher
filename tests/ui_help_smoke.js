@@ -72,7 +72,10 @@
     return new Response('{"error":"fixture"}', {status:503});
    }
    if (req.method === 'PUT') {
-    reports = JSON.parse(req.body);
+    const update = JSON.parse(req.body);
+    if (update.recipients[0]?.cron === '0 35 * * *')
+     return Response.json({error:'получатель 1: неверное выражение cron'}, {status:400});
+    reports = update;
     reports.recipients.forEach((item,i) => { item.id ||= 'chat-' + i; });
    }
    return new Response(JSON.stringify(reports));
@@ -242,8 +245,20 @@
  assert($('editor-fields').querySelector('[data-report="name"]').value === 'Сводка' &&
   $('editor-title').textContent === translations.ko.chatSettings, 'Switching lost the report draft');
  choose('ru');
+ assert(!$('reports-save') && $('editor-submit').textContent.trim() === 'Сохранить', 'Лишнее сохранение сводок');
+ const beforeCreate = requests.length;
+ const created = new Promise(resolve => {
+  const observer = new MutationObserver(() => {
+   if ($('editor').open) return;
+   observer.disconnect();
+   resolve();
+  });
+  observer.observe($('editor'), {attributes:true, attributeFilter:['open']});
+ });
  $('editor-form').requestSubmit();
- await tick();
+ await created;
+ assert(requests.length === beforeCreate + 1 && requests.at(-1).method === 'PUT' &&
+  requests.at(-1).path.endsWith('/reports/settings') && !$('editor').open, 'Чат не сохранён из диалога');
  $('alerts-tab').click();
  const count = requests.length;
  const test = hook.querySelector('.test');
@@ -264,25 +279,45 @@
  assert(checkbox.checked === enabled, 'Наведение изменило выключатель');
  escape();
  assert(tooltip.hidden, 'Escape не закрыл подсказку');
- delayedHelp(() => $('reports-save').focus());
- assert(!tooltip.hidden, 'Подсказка к сохранению недоступна с клавиатуры');
+ delayedHelp(() => $('reports-add').focus());
+ assert(!tooltip.hidden, 'Подсказка к добавлению чата недоступна с клавиатуры');
  escape();
  assert(requests.length === count, 'Открытие справки отправило запрос или форму');
  assert($('report-recipients').children.length === 1 && $('recipients').children.length === 1, 'Справка удалила получателя');
  const chat = selector => $('report-recipients').querySelector(selector);
  choose('vi');
- assert(chat('.test').dataset.help === translations.vi.saveFirst &&
+ assert(chat('.test').dataset.help === translations.vi.sendHelp &&
   chat('.test').getAttribute('aria-label').includes('Сводка') &&
-  $('reports-result').textContent === translations.vi.dirty, 'Dynamic labels were not updated');
+  $('reports-result').textContent === translations.vi.reportsSaved, 'Dynamic labels were not updated');
  choose('ru');
- assert(chat('.test').disabled && chat('.chat-enabled').checked, 'Неверное состояние нового чата');
- await $('reports-form').onsubmit({preventDefault(){}});
+ assert(!chat('.test').disabled && chat('.chat-enabled').checked, 'Неверное состояние нового чата');
  const savedReports = requests.at(-1).body;
- assert(savedReports.recipients[0].timezone === 'Europe/Moscow' && !('webhooks' in savedReports), 'Неверный черновик сводок');
+ assert(savedReports.recipients[0].timezone === 'Europe/Moscow' && !('webhooks' in savedReports), 'Неверные настройки сводок');
  chat('.edit').click();
  assert($('zone-value').textContent === 'Europe/Moscow', 'Потерян часовой пояс при редактировании');
+ value('data-report','cron','0 35 * * *');
+ await submitEditor();
+ const cron = $('editor-fields').querySelector('[data-report=cron]');
+ assert($('editor').open && cron.getAttribute('aria-invalid') === 'true' &&
+  $('editor-fields').querySelector('.cron-error').textContent === translations.ru.fixCron,
+  'Ошибка сервера не отмечена в поле расписания');
+ value('data-report','cron','0 10 * * 1-5');
+ cron.dispatchEvent(new Event('input'));
+ rejectSave = true;
+ await submitEditor();
+ assert($('editor').open && $('editor').querySelector('output').textContent.includes('fixture error') &&
+  $('editor-fields').querySelector('[data-report=cron]').value === '0 10 * * 1-5' &&
+  chat('.mono').textContent === '0 9 * * 1-5', 'Ошибка сохранения изменила расписание или закрыла редактор');
+ rejectSave = false;
+ await submitEditor();
+ assert(!$('editor').open && reports.recipients[0].cron === '0 10 * * 1-5' &&
+  reports.recipients[0].id === 'chat-0', 'Исправленное расписание не сохранено');
+ const beforeCancel = requests.length;
+ chat('.edit').click();
+ value('data-report','name','Отменённая правка');
  $('cancel').click();
  await tick();
+ assert(requests.length === beforeCancel && chat('.identity b').textContent === 'Сводка', 'Отмена изменила чат');
  checkVisibleControls();
  const beforeSend = requests.length;
  assert(hover(chat('.test')).textContent.includes('Отправить сейчас'), 'Нет подсказки для ручной отправки');
@@ -295,22 +330,56 @@
   requests.at(-1).method === 'POST' && JSON.stringify(requests.at(-1).body) === '{"recipientId":"chat-0"}',
   'Повторная отправка или неверный получатель');
  assert(chat('output').textContent.includes('отправлена'), 'Нет результата отправки');
- chat('.chat-enabled').click();
+ function switchReport(control) {
+  control.click();
+  const fields = checkbox.closest('fieldset');
+  assert(fields.disabled, 'Возможна параллельная запись сводок');
+  return new Promise(resolve => {
+   const observer = new MutationObserver(() => {
+    if (fields.disabled) return;
+    observer.disconnect();
+    resolve();
+   });
+   observer.observe(fields, {attributes:true, attributeFilter:['disabled']});
+  });
+ }
+ rejectSave = true;
+ for (const control of [checkbox, chat('.chat-enabled')]) {
+  const before = requests.length;
+  const pendingSwitch = switchReport(control);
+  checkbox.click();
+  await pendingSwitch;
+  assert(requests.length === before + 1 && control.checked && !checkbox.matches(':disabled') &&
+   $('reports-result').textContent.includes('fixture error'), 'Ошибка переключения не восстановила настройки');
+ }
+ rejectSave = false;
+ await switchReport(chat('.chat-enabled'));
  assert(chat('.test').disabled && chat('.next-report').textContent.includes('выключен'), 'Пауза не отражена в строке');
- await $('reports-form').onsubmit({preventDefault(){}});
  assert(reports.recipients[0].disabled && !chat('.chat-enabled').checked, 'Пауза не сохранилась');
- chat('.chat-enabled').click();
- assert(chat('.test').disabled, 'Чат доступен до сохранения включения');
- checkbox.click();
- await $('reports-form').onsubmit({preventDefault(){}});
+ const resume = switchReport(chat('.chat-enabled'));
+ assert(chat('.test').matches(':disabled'), 'Чат доступен до сохранения включения');
+ await resume;
+ assert(!reports.recipients[0].disabled && !chat('.test').disabled, 'Чат не возобновлён');
+ await switchReport(checkbox);
  assert(!chat('.test').disabled && !reports.enabled && !reports.recipients[0].disabled,
   'Общее расписание блокирует ручной запуск или чат не возобновлён');
- checkbox.click();
+ await switchReport(checkbox);
+ assert(reports.enabled, 'Расписание не включилось');
+ const beforeRemoval = requests.length;
  chat('.remove').click();
  assert($('delete-dialog').open && $('delete-name').textContent === 'Сводка', 'Нет подтверждения удаления чата');
+ $('delete-cancel').click();
+ await tick();
+ assert(requests.length === beforeRemoval && chat('.test'), 'Отмена удалила чат');
+ chat('.remove').click();
+ rejectSave = true;
  await $('delete-confirm').onclick();
- assert(!reports.recipients.length && !reports.enabled && checkbox.checked && !chat('.test'),
-  'Удаление чата применило черновик расписания или не сохранилось');
+ assert($('delete-dialog').open && chat('.test') &&
+  $('delete-dialog').querySelector('output').textContent.includes('fixture error'), 'Потеря чата после ошибки');
+ rejectSave = false;
+ await $('delete-confirm').onclick();
+ assert(!$('delete-dialog').open && !reports.recipients.length && reports.enabled && !chat('.test') &&
+  $('threshold').value === '8' && alerts.errorThreshold === 5, 'Удаление чата затронуло другие настройки');
  $('alerts-tab').click();
  hook.querySelector('.edit').click();
  value('data-field','name','Отменённая правка');

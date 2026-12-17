@@ -818,18 +818,6 @@
             <h1 data-i18n="title"></h1>
             <p data-i18n="subtitle"></p>
           </div>
-          <div>
-            <button
-              form="reports-form"
-              id="reports-save"
-              hidden
-              class="primary"
-              data-tip="saveReportsHelp"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg>
-              <span data-i18n="saveReports"></span>
-            </button>
-          </div>
         </div>
         <div class="tabs">
           <button
@@ -1248,9 +1236,7 @@
           saveThresholds: "Save thresholds",
           saveRecipient: "Save",
           saveRecipientHelp: "Save this alert recipient immediately.",
-          saveReportsHelp: "Save chats, schedules and the schedule switch. Reports will follow the saved schedules.",
-          saveReports: "Save reports",
-          alertsHelp: "View alert thresholds and recipients. Switching tabs keeps both drafts.",
+          alertsHelp: "View alert thresholds and recipients.",
           alerts: "Alerts",
           reportsHelp: "View report schedules, chats and upcoming runs.",
           reports: "PNG reports",
@@ -1273,7 +1259,7 @@
           reload: "Retry loading",
           schedule: "Send on schedule",
           refresh: "Quotas for enabled accounts refresh before delivery.",
-          scheduleHelp: "Save to enable schedules for active chats. You can still send manually with scheduling off.",
+          scheduleHelp: "Switch scheduling on or off immediately for active chats. Manual delivery works with scheduling off.",
           chats: "Report chats",
           addChatHelp: "Add a chat with its own report schedule.",
           addChat: "Add chat",
@@ -1281,7 +1267,7 @@
           timing: "Schedule",
           next: "Next run",
           zoneNote: "Next run times use each chat’s time zone.",
-          toggleHelp: "Start or pause delivery to this chat. Save reports to apply.",
+          toggleHelp: "Start or pause delivery to this chat.",
           edit: "Edit",
           editHelp: "Edit recipient settings.",
           test: "Test delivery",
@@ -1304,8 +1290,7 @@
           close: "Close",
           cancelHelp: "Discard changes from this editing session.",
           cancel: "Cancel",
-          applyHelp: "Update the draft. Save on the tab to submit it to the server.",
-          apply: "Apply",
+          saveChatHelp: "Save this chat and its schedule immediately.",
           nameHelp: "A label for this recipient. The chat or bot name stays the same.",
           name: "Name",
           typeHelp: "Choose a delivery method to see its required fields.",
@@ -1356,8 +1341,7 @@
           failed: "Test alert delivery was not confirmed.",
           testError: "Could not get the test result.",
           busy: "Report delivery in progress.",
-          enableFirst: "Enable the chat and save reports first.",
-          saveFirst: "Save this chat first.",
+          enableFirst: "Enable this chat first.",
           sendHelp: "Send a fresh PNG report to this chat now without changing the schedule.",
           sending: "Refreshing quotas and sending PNG report…",
           sentNoData: "Report sent without account data. Account lookup failed.",
@@ -1383,7 +1367,6 @@
           saveFailed: "Settings could not be saved.",
           disabled: "Chat disabled",
           scheduleOff: "Schedule disabled",
-          afterSave: "Available after saving",
           noNext: "No upcoming run",
           loading: "Loading report settings…",
           reportsError: "Could not load report settings.",
@@ -1431,9 +1414,7 @@
           saveThresholds: "保存阈值",
           saveRecipient: "保存",
           saveRecipientHelp: "立即保存此告警接收人。",
-          saveReportsHelp: "保存聊天、计划和定时开关。报告将按计划发送。",
-          saveReports: "保存报告",
-          alertsHelp: "查看告警阈值和接收人。切换标签页不会丢失草稿。",
+          alertsHelp: "查看告警阈值和接收人。",
           alerts: "告警",
           reportsHelp: "查看报告计划、聊天和下次发送时间。",
           reports: "PNG 报告",
@@ -1456,7 +1437,7 @@
           reload: "重新加载",
           schedule: "定时发送",
           refresh: "发送前会刷新已启用账号的配额。",
-          scheduleHelp: "保存后为启用的聊天开启定时发送。关闭定时发送后仍可手动发送。",
+          scheduleHelp: "立即开启或关闭已启用聊天的定时发送。关闭后仍可手动发送。",
           chats: "报告聊天",
           addChatHelp: "添加带独立报告计划的聊天。",
           addChat: "添加聊天",
@@ -1464,7 +1445,7 @@
           timing: "计划",
           next: "下次运行",
           zoneNote: "下次运行时间按各聊天的时区显示。",
-          toggleHelp: "启用或暂停此聊天的发送。保存报告后生效。",
+          toggleHelp: "启用或暂停此聊天的发送。",
           edit: "编辑",
           editHelp: "编辑接收人设置。",
           test: "测试发送",
@@ -1487,8 +1468,7 @@
           close: "关闭",
           cancelHelp: "放弃本次编辑。",
           cancel: "取消",
-          applyHelp: "更新草稿。在标签页保存后提交到服务器。",
-          apply: "应用",
+          saveChatHelp: "立即保存此聊天和发送计划。",
           nameHelp: "接收人显示名称，不影响聊天或机器人名称。",
           name: "名称",
           typeHelp: "选择发送方式以显示相应字段。",
@@ -1539,8 +1519,7 @@
           failed: "未确认测试告警是否发送成功。",
           testError: "无法获取测试结果。",
           busy: "正在发送报告。",
-          enableFirst: "请先启用聊天并保存报告。",
-          saveFirst: "请先保存此聊天。",
+          enableFirst: "请先启用此聊天。",
           sendHelp: "立即向此聊天发送最新 PNG 报告，计划不变。",
           sending: "正在刷新配额并发送 PNG 报告…",
           sentNoData: "报告已发送，账号数据获取失败。",
@@ -1566,7 +1545,6 @@
           saveFailed: "设置保存失败。",
           disabled: "聊天已停用",
           scheduleOff: "计划已停用",
-          afterSave: "保存后可用",
           noNext: "没有计划运行",
           loading: "正在加载报告设置…",
           reportsError: "无法加载报告设置。",
@@ -1614,9 +1592,7 @@
           saveThresholds: "儲存門檻",
           saveRecipient: "儲存",
           saveRecipientHelp: "立即儲存此警示收件者。",
-          saveReportsHelp: "儲存聊天室、排程和排程開關。報告將依排程傳送。",
-          saveReports: "儲存報告",
-          alertsHelp: "檢視警示門檻和收件者。切換分頁會保留兩邊的草稿。",
+          alertsHelp: "檢視警示門檻和收件者。",
           alerts: "警示",
           reportsHelp: "檢視報告排程、聊天室和下次傳送時間。",
           reports: "PNG 報告",
@@ -1639,7 +1615,7 @@
           reload: "重新載入",
           schedule: "依排程傳送",
           refresh: "傳送前會更新已啟用帳號的配額。",
-          scheduleHelp: "儲存後為啟用的聊天室開啟排程。關閉排程後仍可手動傳送。",
+          scheduleHelp: "立即開啟或關閉已啟用聊天室的排程傳送。關閉後仍可手動傳送。",
           chats: "報告聊天室",
           addChatHelp: "新增有獨立報告排程的聊天室。",
           addChat: "新增聊天室",
@@ -1647,7 +1623,7 @@
           timing: "排程",
           next: "下次執行",
           zoneNote: "下次執行時間依各聊天室的時區顯示。",
-          toggleHelp: "啟用或暫停此聊天室的傳送。儲存報告後生效。",
+          toggleHelp: "啟用或暫停此聊天室的傳送。",
           edit: "編輯",
           editHelp: "編輯收件者設定。",
           test: "測試傳送",
@@ -1670,8 +1646,7 @@
           close: "關閉",
           cancelHelp: "捨棄本次編輯。",
           cancel: "取消",
-          applyHelp: "更新草稿。在分頁儲存後送至伺服器。",
-          apply: "套用",
+          saveChatHelp: "立即儲存此聊天室和排程。",
           nameHelp: "收件者顯示名稱，不影響聊天室或機器人名稱。",
           name: "名稱",
           typeHelp: "選擇傳送方式以顯示對應欄位。",
@@ -1722,8 +1697,7 @@
           failed: "無法確認測試警示是否傳送成功。",
           testError: "無法取得測試結果。",
           busy: "正在傳送報告。",
-          enableFirst: "請先啟用聊天室並儲存報告。",
-          saveFirst: "請先儲存此聊天室。",
+          enableFirst: "請先啟用此聊天室。",
           sendHelp: "立即向此聊天室傳送最新 PNG 報告，排程不變。",
           sending: "正在更新配額並傳送 PNG 報告…",
           sentNoData: "報告已傳送，帳號資料取得失敗。",
@@ -1749,7 +1723,6 @@
           saveFailed: "設定儲存失敗。",
           disabled: "聊天室已停用",
           scheduleOff: "排程已停用",
-          afterSave: "儲存後可用",
           noNext: "沒有預定執行",
           loading: "正在載入報告設定…",
           reportsError: "無法載入報告設定。",
@@ -1797,9 +1770,7 @@
           saveThresholds: "Lưu ngưỡng",
           saveRecipient: "Lưu",
           saveRecipientHelp: "Lưu ngay người nhận cảnh báo này.",
-          saveReportsHelp: "Lưu cuộc trò chuyện, lịch và trạng thái bật lịch. Báo cáo sẽ được gửi theo lịch.",
-          saveReports: "Lưu báo cáo",
-          alertsHelp: "Xem ngưỡng và người nhận cảnh báo. Chuyển thẻ vẫn giữ cả hai bản nháp.",
+          alertsHelp: "Xem ngưỡng và người nhận cảnh báo.",
           alerts: "Cảnh báo",
           reportsHelp: "Xem lịch báo cáo, cuộc trò chuyện và lần chạy tiếp theo.",
           reports: "Báo cáo PNG",
@@ -1822,7 +1793,7 @@
           reload: "Tải lại",
           schedule: "Gửi theo lịch",
           refresh: "Hạn mức các tài khoản đang bật được cập nhật trước khi gửi.",
-          scheduleHelp: "Lưu để bật lịch cho cuộc trò chuyện đang hoạt động. Bạn vẫn có thể gửi thủ công khi tắt lịch.",
+          scheduleHelp: "Bật hoặc tắt ngay lịch gửi cho các cuộc trò chuyện đang hoạt động. Bạn vẫn có thể gửi thủ công khi tắt lịch.",
           chats: "Cuộc trò chuyện nhận báo cáo",
           addChatHelp: "Thêm cuộc trò chuyện có lịch báo cáo riêng.",
           addChat: "Thêm cuộc trò chuyện",
@@ -1830,7 +1801,7 @@
           timing: "Lịch",
           next: "Lần chạy tới",
           zoneNote: "Lần chạy tới hiển thị theo múi giờ của từng cuộc trò chuyện.",
-          toggleHelp: "Bật hoặc tạm dừng gửi đến đây. Lưu báo cáo để áp dụng.",
+          toggleHelp: "Bật hoặc tạm dừng gửi đến đây.",
           edit: "Chỉnh sửa",
           editHelp: "Sửa cài đặt người nhận.",
           test: "Thử gửi",
@@ -1853,8 +1824,7 @@
           close: "Đóng",
           cancelHelp: "Bỏ thay đổi trong lần sửa này.",
           cancel: "Hủy",
-          applyHelp: "Cập nhật bản nháp. Lưu trên thẻ để gửi đến máy chủ.",
-          apply: "Áp dụng",
+          saveChatHelp: "Lưu ngay cuộc trò chuyện này và lịch gửi.",
           nameHelp: "Tên hiển thị của người nhận. Tên cuộc trò chuyện hoặc bot vẫn giữ nguyên.",
           name: "Tên",
           typeHelp: "Chọn cách gửi để xem các trường bắt buộc.",
@@ -1905,8 +1875,7 @@
           failed: "Chưa xác nhận được việc gửi cảnh báo thử.",
           testError: "Không thể lấy kết quả thử nghiệm.",
           busy: "Đang gửi báo cáo.",
-          enableFirst: "Bật cuộc trò chuyện và lưu báo cáo trước.",
-          saveFirst: "Lưu cuộc trò chuyện này trước.",
+          enableFirst: "Hãy bật cuộc trò chuyện này trước.",
           sendHelp: "Gửi ngay báo cáo PNG mới vào đây mà không đổi lịch.",
           sending: "Đang cập nhật hạn mức và gửi báo cáo PNG…",
           sentNoData: "Đã gửi báo cáo nhưng không lấy được dữ liệu tài khoản.",
@@ -1932,7 +1901,6 @@
           saveFailed: "Không lưu được cài đặt.",
           disabled: "Đã tắt cuộc trò chuyện",
           scheduleOff: "Đã tắt lịch",
-          afterSave: "Có sau khi lưu",
           noNext: "Chưa có lịch chạy",
           loading: "Đang tải cài đặt báo cáo…",
           reportsError: "Không tải được cài đặt báo cáo.",
@@ -1980,9 +1948,7 @@
           saveThresholds: "임계값 저장",
           saveRecipient: "저장",
           saveRecipientHelp: "이 알림 수신자를 즉시 저장합니다.",
-          saveReportsHelp: "채팅, 일정, 예약 상태를 저장합니다. 저장한 일정에 따라 보고서를 보냅니다.",
-          saveReports: "보고서 저장",
-          alertsHelp: "알림 기준과 수신자를 봅니다. 탭을 바꿔도 양쪽 초안이 유지됩니다.",
+          alertsHelp: "알림 기준과 수신자를 봅니다.",
           alerts: "알림",
           reportsHelp: "보고서 일정, 채팅, 다음 실행 시간을 봅니다.",
           reports: "PNG 보고서",
@@ -2005,7 +1971,7 @@
           reload: "다시 불러오기",
           schedule: "예약 전송",
           refresh: "전송 전에 활성 계정의 할당량을 새로 고칩니다.",
-          scheduleHelp: "저장하면 활성 채팅에 예약 전송이 적용됩니다. 예약을 꺼도 수동 전송은 가능합니다.",
+          scheduleHelp: "활성 채팅의 예약 전송을 즉시 켜거나 끕니다. 예약을 꺼도 수동 전송은 가능합니다.",
           chats: "보고서 채팅",
           addChatHelp: "개별 보고서 일정이 있는 채팅을 추가합니다.",
           addChat: "채팅 추가",
@@ -2013,7 +1979,7 @@
           timing: "일정",
           next: "다음 실행",
           zoneNote: "다음 실행 시간은 각 채팅의 시간대로 표시됩니다.",
-          toggleHelp: "이 채팅의 전송을 시작하거나 중단합니다. 적용하려면 보고서를 저장하세요.",
+          toggleHelp: "이 채팅의 전송을 시작하거나 중단합니다.",
           edit: "편집",
           editHelp: "수신자 설정을 편집합니다.",
           test: "전송 테스트",
@@ -2036,8 +2002,7 @@
           close: "닫기",
           cancelHelp: "이번 편집 내용을 취소합니다.",
           cancel: "취소",
-          applyHelp: "초안을 갱신합니다. 서버에 보내려면 탭에서 저장하세요.",
-          apply: "적용",
+          saveChatHelp: "이 채팅과 일정을 즉시 저장합니다.",
           nameHelp: "수신자 표시 이름입니다. 채팅 또는 봇의 이름은 유지됩니다.",
           name: "이름",
           typeHelp: "전송 방법을 선택하면 필요한 필드가 표시됩니다.",
@@ -2088,8 +2053,7 @@
           failed: "테스트 알림 전송이 확인되지 않았습니다.",
           testError: "테스트 결과를 가져오지 못했습니다.",
           busy: "보고서 전송 중입니다.",
-          enableFirst: "먼저 채팅을 켜고 보고서를 저장하세요.",
-          saveFirst: "먼저 이 채팅을 저장하세요.",
+          enableFirst: "먼저 이 채팅을 켜세요.",
           sendHelp: "일정을 바꾸지 않고 이 채팅에 최신 PNG 보고서를 바로 보냅니다.",
           sending: "할당량 갱신 및 PNG 보고서 전송 중…",
           sentNoData: "보고서를 보냈지만 계정 데이터를 가져오지 못했습니다.",
@@ -2115,7 +2079,6 @@
           saveFailed: "설정 저장 실패.",
           disabled: "채팅 꺼짐",
           scheduleOff: "예약 꺼짐",
-          afterSave: "저장 후 표시",
           noNext: "예약 없음",
           loading: "보고서 설정 불러오는 중…",
           reportsError: "보고서 설정을 불러오지 못했습니다.",
@@ -2163,9 +2126,7 @@
           saveThresholds: "Eşikleri kaydet",
           saveRecipient: "Kaydet",
           saveRecipientHelp: "Bu uyarı alıcısını hemen kaydeder.",
-          saveReportsHelp: "Sohbetleri, zamanlamaları ve etkinlik durumunu kaydeder. Raporlar plana göre gönderilir.",
-          saveReports: "Raporları kaydet",
-          alertsHelp: "Uyarı eşiklerini ve alıcıları gösterir. Sekme değişince iki taslak da korunur.",
+          alertsHelp: "Uyarı eşiklerini ve alıcıları gösterir.",
           alerts: "Uyarılar",
           reportsHelp: "Rapor zamanlamalarını, sohbetleri ve sonraki çalıştırmaları gösterir.",
           reports: "PNG raporları",
@@ -2188,7 +2149,7 @@
           reload: "Yeniden yükle",
           schedule: "Zamanlanmış gönderim",
           refresh: "Gönderimden önce etkin hesapların kotaları yenilenir.",
-          scheduleHelp: "Etkin sohbetlerin zamanlamasını başlatmak için kaydedin. Zamanlama kapalıyken de elle gönderebilirsiniz.",
+          scheduleHelp: "Etkin sohbetlerin zamanlamasını hemen açar veya kapatır. Zamanlama kapalıyken de elle gönderebilirsiniz.",
           chats: "Rapor sohbetleri",
           addChatHelp: "Kendi rapor takvimi olan bir sohbet ekler.",
           addChat: "Sohbet ekle",
@@ -2196,7 +2157,7 @@
           timing: "Zamanlama",
           next: "Sonraki çalıştırma",
           zoneNote: "Sonraki çalıştırma saati sohbetin saat diliminde gösterilir.",
-          toggleHelp: "Bu sohbete gönderimi başlatır veya duraklatır. Uygulamak için raporları kaydedin.",
+          toggleHelp: "Bu sohbete gönderimi başlatır veya duraklatır.",
           edit: "Düzenle",
           editHelp: "Alıcı ayarlarını düzenleyin.",
           test: "Gönderimi sına",
@@ -2219,8 +2180,7 @@
           close: "Kapat",
           cancelHelp: "Bu düzenlemedeki değişiklikleri iptal eder.",
           cancel: "İptal",
-          applyHelp: "Taslağı günceller. Sunucuya göndermek için sekmede kaydedin.",
-          apply: "Uygula",
+          saveChatHelp: "Bu sohbeti ve zamanlamasını hemen kaydeder.",
           nameHelp: "Alıcıya ait görünen ad. Sohbet veya bot adı değişmez.",
           name: "Ad",
           typeHelp: "Gerekli alanları görmek için gönderim yöntemini seçin.",
@@ -2271,8 +2231,7 @@
           failed: "Test uyarısının gönderimi doğrulanamadı.",
           testError: "Test sonucu alınamadı.",
           busy: "Rapor gönderiliyor.",
-          enableFirst: "Önce sohbeti etkinleştirip raporları kaydedin.",
-          saveFirst: "Önce bu sohbeti kaydedin.",
+          enableFirst: "Önce bu sohbeti etkinleştirin.",
           sendHelp: "Zamanlamayı değiştirmeden bu sohbete hemen yeni PNG raporu gönderir.",
           sending: "Kotalar yenileniyor ve PNG raporu gönderiliyor…",
           sentNoData: "Rapor gönderildi ancak hesap verileri alınamadı.",
@@ -2298,7 +2257,6 @@
           saveFailed: "Ayarlar kaydedilemedi.",
           disabled: "Sohbet devre dışı",
           scheduleOff: "Zamanlama kapalı",
-          afterSave: "Kaydedince gösterilir",
           noNext: "Planlanmış çalışma yok",
           loading: "Rapor ayarları yükleniyor…",
           reportsError: "Rapor ayarları yüklenemedi.",
@@ -2346,9 +2304,7 @@
           saveThresholds: "Сохранить пороги",
           saveRecipient: "Сохранить",
           saveRecipientHelp: "Сразу сохраняет настройки этого получателя алертов.",
-          saveReportsHelp: "Сохраняет список чатов, расписания и выключатель сводок. Отправка начнётся по расписанию.",
-          saveReports: "Сохранить сводки",
-          alertsHelp: "Показать пороги и получателей алертов. Черновики обеих вкладок сохраняются при переключении.",
+          alertsHelp: "Показать пороги и получателей алертов.",
           alerts: "Алерты",
           reportsHelp: "Показать настройки плановых сводок, чаты и ближайшие запуски.",
           reports: "PNG-сводки",
@@ -2371,7 +2327,7 @@
           reload: "Повторить загрузку",
           schedule: "Отправлять по расписанию",
           refresh: "Перед отправкой обновляем квоты включённых аккаунтов.",
-          scheduleHelp: "Включает расписание для активных чатов после сохранения. Отправить сводку вручную можно и без расписания.",
+          scheduleHelp: "Сразу включает или выключает расписание для активных чатов. Отправить сводку вручную можно и без расписания.",
           chats: "Чаты для сводок",
           addChatHelp: "Добавляет чат для плановых сводок со своим расписанием.",
           addChat: "Добавить чат",
@@ -2379,7 +2335,7 @@
           timing: "Расписание",
           next: "Ближайший запуск",
           zoneNote: "Время ближайшего запуска указано в часовом поясе чата.",
-          toggleHelp: "Включает или приостанавливает отправку в этот чат. Сохраните сводки, чтобы применить изменение.",
+          toggleHelp: "Включает или приостанавливает отправку в этот чат.",
           edit: "Редактировать",
           editHelp: "Открывает настройки получателя.",
           test: "Проверить доставку",
@@ -2402,8 +2358,7 @@
           close: "Закрыть",
           cancelHelp: "Закрывает окно и отменяет изменения этого сеанса редактирования.",
           cancel: "Отмена",
-          applyHelp: "Переносит данные в черновик. Для отправки настроек на сервер нажмите кнопку сохранения на вкладке.",
-          apply: "Применить",
+          saveChatHelp: "Сразу сохраняет настройки чата и расписание сводок.",
           nameHelp: "Понятное имя получателя в настройках. Оно не меняет название чата или бота.",
           name: "Название",
           typeHelp: "Выберите способ доставки. От типа зависят поля, которые нужно заполнить.",
@@ -2454,8 +2409,7 @@
           failed: "Отправка тестового алерта не подтверждена.",
           testError: "Не удалось получить результат проверки.",
           busy: "Сводка уже отправляется.",
-          enableFirst: "Включите чат и сохраните сводки для отправки.",
-          saveFirst: "Сначала сохраните настройки этого чата.",
+          enableFirst: "Сначала включите отправку в этот чат.",
           sendHelp: "Отправить сейчас. Сформирует свежую PNG-сводку только для этого чата. Расписание не изменится.",
           sending: "Обновляем квоты и отправляем PNG-сводку…",
           sentNoData: "Сводка отправлена, но получить данные аккаунтов не удалось.",
@@ -2481,7 +2435,6 @@
           saveFailed: "Настройки не сохранены.",
           disabled: "Чат выключен",
           scheduleOff: "Расписание выключено",
-          afterSave: "Уточнится после сохранения",
           noNext: "Нет запланированного запуска",
           loading: "Загружаем настройки сводок…",
           reportsError: "Не удалось прочитать настройки сводок.",
@@ -2797,7 +2750,7 @@
       const managementURL = byId('management-url');
 
       byId('logout').onclick = async () => {
-        if ((alerts.dirty || reports.dirty) && !confirm(t('confirmLogout'))) return;
+        if (alerts.dirty && !confirm(t('confirmLogout'))) return;
         clearTimeout(reportTimer);
         key = '';
         byId('workspace').hidden = true;
@@ -2877,7 +2830,6 @@
       const enabled = byId('reports-enabled');
       const channels = { telegram: 'Telegram', rocketchat: 'Rocket.Chat' };
       const alerts = {
-        form,
         rows,
         save: byId('save-thresholds'),
         result: byId('save-result'),
@@ -2885,9 +2837,7 @@
         items: [],
       };
       const reports = {
-        form: reportForm,
         rows: byId('report-recipients'),
-        save: byId('reports-save'),
         result: byId('reports-result'),
         count: byId('report-count'),
         items: [],
@@ -2895,7 +2845,6 @@
       let reportTimer;
       let reportRevision = 0;
       const alertTests = new Map();
-      const savedChats = new WeakMap();
       const sending = new Set();
 
       function showReports(show) {
@@ -2904,21 +2853,16 @@
         byId('reports-tab').setAttribute('aria-pressed', String(show));
         form.hidden = show;
         byId('report-section').hidden = !show;
-        reports.save.hidden = !show || reportForm.hidden;
       }
       byId('alerts-tab').onclick = () => showReports(false);
       byId('reports-tab').onclick = () => showReports(true);
 
-      function changed(group) {
-        group.dirty = true;
-        group.save.disabled = false;
-        setLabel(group.result, 'dirty');
-      }
-      form.oninput = () => changed(alerts);
-      enabled.onchange = () => {
-        changed(reports);
-        updateTimes();
+      form.oninput = () => {
+        alerts.dirty = true;
+        alerts.save.disabled = false;
+        setLabel(alerts.result, 'dirty');
       };
+      enabled.onchange = () => saveSwitch(enabled, reports.items);
 
       function updateAlertTest(row, item) {
         const state = alertTests.get(item.id);
@@ -2982,17 +2926,15 @@
         toggle.setAttribute('aria-label', t('toggle').replace('{name}', () => item.name));
         button.setAttribute('aria-label', t('sendNow').replace('{name}', () => item.name));
         const busy = sending.has(item.id);
-        const ready = item.id && savedChats.get(item);
-        button.disabled = busy || item.disabled || !ready;
+        button.disabled = busy || item.disabled;
         button.dataset.help = busy ? t('busy')
           : item.disabled ? t('enableFirst')
-          : !ready ? t('saveFirst')
           : t('sendHelp');
         button.setAttribute('aria-description', button.dataset.help);
       }
 
       async function sendReportNow(item) {
-        if (sending.has(item.id) || item.disabled || !savedChats.get(item)) return;
+        if (sending.has(item.id) || item.disabled) return;
         function status(message) {
           const index = reports.items.findIndex((chat) => chat.id === item.id);
           if (index < 0) return;
@@ -3041,10 +2983,9 @@
             const toggle = row.querySelector('.chat-enabled');
             toggle.checked = !item.disabled;
             toggle.onchange = () => {
-              item.disabled = !toggle.checked;
-              changed(reports);
-              updateSendButton(row, item);
-              updateTimes();
+              const recipients = reports.items.slice();
+              recipients[index] = { ...item, disabled: !toggle.checked };
+              return saveSwitch(toggle, recipients);
             };
             test.onclick = () => sendReportNow(item);
             updateSendButton(row, item);
@@ -3075,6 +3016,11 @@
           await action();
           dialog.close();
         } catch (error) {
+          const cron = dialog.querySelector('[data-report="cron"]');
+          if (cron && /(?:cron|расписани)/i.test(error.detail)) {
+            cron.setAttribute('aria-invalid', 'true');
+            dialog.querySelector('.cron-error').textContent = t('fixCron');
+          }
           output.textContent = t('saveFailed') + ' ' + error.message;
           output.scrollIntoView({ block: 'nearest' });
         } finally {
@@ -3104,18 +3050,7 @@
         byId('delete-confirm').onclick = () => saveDialog(deleteDialog, async () => {
           const remaining = group.items.filter((entry) => entry !== item);
           if (group === alerts) return saveRecipients(remaining, item.id);
-          // A deletion must not publish other draft schedules, tokens or toggle changes.
-          if (item.id) {
-            const { enabled, recipients } = reports.saved;
-            reports.saved = await saveReports(enabled, recipients.filter((entry) => entry.id !== item.id));
-            reportRevision++;
-          }
-          reports.items = remaining;
-          reports.dirty = enabled.checked !== reports.saved.enabled ||
-            remaining.some((chat) => savedChats.get(chat) !== !chat.disabled);
-          if (!reports.dirty) setLabel(reports.result, 'reportsSaved');
-          render(reports);
-          refreshReportTimes(reports.saved);
+          return saveReports(remaining);
         });
         deleteDialog.showModal();
       }
@@ -3191,9 +3126,9 @@
         editorFields.replaceChildren(fields);
         editor.querySelector('output').textContent = '';
         const submit = byId('editor-submit');
-        submit.dataset.tip = scheduled ? 'applyHelp' : 'saveRecipientHelp';
+        submit.dataset.tip = scheduled ? 'saveChatHelp' : 'saveRecipientHelp';
         submit.dataset.help = t(submit.dataset.tip);
-        setLabel(submit.querySelector('span'), scheduled ? 'apply' : 'saveRecipient');
+        setLabel(submit.querySelector('span'), 'saveRecipient');
         describeControls(editor);
         setLabel(byId('editor-title'), scheduled ? 'chatSettings' : 'recipientSettings');
         const attr = scheduled ? 'data-report' : 'data-field';
@@ -3246,10 +3181,6 @@
           }
 
           cron.oninput = cron.oninvalid = validateCron;
-          if (initial.invalidCron) {
-            cron.setAttribute('aria-invalid', 'true');
-            error.textContent = t('fixCron');
-          }
         } else {
           field('headers').oninput = () => field('headers').setCustomValidity('');
         }
@@ -3275,19 +3206,11 @@
               }
             } else item[name] = value;
           }
-          if (!scheduled) {
-            const recipients = alerts.items.slice();
-            recipients[index ?? recipients.length] = item;
-            return saveDialog(editor, () => saveRecipients(recipients, initial.id));
-          }
-          if (initial.cron === item.cron && initial.timezone === item.timezone) {
-            item.nextRun = initial.nextRun;
-          }
-          if (index === undefined) group.items.push(item);
-          else group.items[index] = item;
-          editor.close();
-          changed(group);
-          render(group);
+          const recipients = group.items.slice();
+          recipients[index ?? recipients.length] = item;
+          return saveDialog(editor, () => scheduled
+            ? saveReports(recipients)
+            : saveRecipients(recipients, initial.id));
         };
         field('name').autofocus = true;
         editor.showModal();
@@ -3389,55 +3312,55 @@
         }
       }
 
-      function saveReports(enabled, items) {
-        const recipients = items.map(({ nextRun, invalidCron, ...item }) => item);
-        return api('/reports/settings', 'PUT', { enabled, recipients });
+      async function saveReports(items) {
+        const recipients = items.map(({ nextRun, ...item }) => item);
+        showReportSettings(await api('/reports/settings', 'PUT', { enabled: enabled.checked, recipients }));
+        setLabel(reports.result, 'reportsSaved');
       }
 
-      async function save(group) {
-        const fields = group.form.querySelector('fieldset');
-        if (fields.disabled) return;
-        const scheduled = group === reports;
-        fields.disabled = group.save.disabled = true;
-        delete group.result.dataset.i18n;
-        group.result.textContent = t('saving');
+      async function saveSwitch(toggle, items) {
+        const fields = reportForm.querySelector('fieldset');
+        fields.disabled = true;
+        setLabel(reports.result, 'saving');
         try {
-          if (scheduled) {
-            showReportSettings(await saveReports(enabled.checked, reports.items));
-          } else {
-            const raw = byId('quotas').value.trim();
-            const tokens = raw ? raw.split(',').map((value) => value.trim()) : [];
-            if (tokens.some((value) => !/^\d+$/.test(value)))
-              throw new Error(t('quotaError'));
-            const settings = {
-              errorThreshold: byId('threshold').valueAsNumber,
-              errorWindowSeconds: byId('window').valueAsNumber,
-              quotaRemainingThresholds: tokens.map(Number),
-              webhooks: alerts.items,
-            };
-            display(await api('/settings', 'PUT', settings));
-          }
-          setLabel(group.result, scheduled ? 'reportsSaved' : 'saved');
+          await saveReports(items);
         } catch (error) {
-          group.result.textContent =
-            (scheduled ? t('reportsFailed') + ' ' : t('saveFailed') + ' ') + error.message;
-          const detail = error.detail || error.message;
-          const index = Number((detail.match(/(?:recipient|получатель)\s+(\d+)/i) || [])[1]) - 1;
-          if (scheduled && /(?:cron|расписани)/i.test(detail) && reports.items[index]) {
-            reports.items[index].invalidCron = true;
-            if (!byId('report-section').hidden && !editor.open) edit(reports, index);
-          }
+          toggle.checked = !toggle.checked;
+          updateTimes();
+          delete reports.result.dataset.i18n;
+          reports.result.textContent = t('reportsFailed') + ' ' + error.message;
         } finally {
           fields.disabled = false;
-          group.save.disabled = !scheduled && !alerts.dirty;
         }
       }
-      for (const group of [alerts, reports]) {
-        group.form.onsubmit = (event) => {
-          event.preventDefault();
-          return save(group);
-        };
-      }
+
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const fields = form.querySelector('fieldset');
+        if (fields.disabled) return;
+        fields.disabled = alerts.save.disabled = true;
+        delete alerts.result.dataset.i18n;
+        alerts.result.textContent = t('saving');
+        try {
+          const raw = byId('quotas').value.trim();
+          const tokens = raw ? raw.split(',').map((value) => value.trim()) : [];
+          if (tokens.some((value) => !/^\d+$/.test(value)))
+            throw new Error(t('quotaError'));
+          const settings = {
+            errorThreshold: byId('threshold').valueAsNumber,
+            errorWindowSeconds: byId('window').valueAsNumber,
+            quotaRemainingThresholds: tokens.map(Number),
+            webhooks: alerts.items,
+          };
+          display(await api('/settings', 'PUT', settings));
+          setLabel(alerts.result, 'saved');
+        } catch (error) {
+          alerts.result.textContent = t('saveFailed') + ' ' + error.message;
+        } finally {
+          fields.disabled = false;
+          alerts.save.disabled = !alerts.dirty;
+        }
+      };
 
       function updateTimes() {
         for (const [index, item] of reports.items.entries()) {
@@ -3445,8 +3368,6 @@
           next.classList.toggle('paused', !!item.disabled);
           if (item.disabled) next.textContent = t('disabled');
           else if (!enabled.checked) next.textContent = t('scheduleOff');
-          else if (reports.dirty && (!savedChats.get(item) || !item.nextRun))
-            next.textContent = t('afterSave');
           else if (!item.nextRun) next.textContent = t('noNext');
           else {
             try {
@@ -3491,13 +3412,9 @@
       function showReportSettings(settings) {
         reportRevision++;
         enabled.checked = settings.enabled;
-        reports.saved = settings;
-        reports.items = settings.recipients.map((item) => ({ ...item }));
-        for (const item of reports.items) savedChats.set(item, !item.disabled);
-        reports.dirty = false;
+        reports.items = settings.recipients;
         render(reports);
         reportForm.hidden = false;
-        reports.save.hidden = byId('report-section').hidden;
         refreshReportTimes(settings);
       }
       const reportResult = reports.result;

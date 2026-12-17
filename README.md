@@ -129,9 +129,9 @@ Click **Save thresholds** to apply the rules. Under **Alert recipients**, add on
 
 ## Schedule PNG reports
 
-On the **PNG reports** tab, add chats, enable reports and click **Save reports**. Confirming deletion removes a chat immediately without applying other edits. Each chat has a five-field cron expression and an IANA time zone. Open the time zone list and type part of a city or region to filter it. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
+On the **PNG reports** tab, click **Save** in the dialog to add or update a chat. The schedule switch takes effect immediately. Removing a chat requires confirmation and takes effect when you confirm. Each chat has a five-field cron expression and an IANA time zone. Open the time zone list and type part of a city or region to filter it. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
 
-Use the switch beside a chat and save to pause or resume it without losing its settings. The paper plane beside the pencil sends a fresh PNG report to that saved, enabled chat immediately. Manual delivery works with scheduling off and leaves the next scheduled time unchanged.
+Use the switch beside a chat to pause or resume it without losing its settings. The paper plane beside the pencil sends a fresh PNG report to that saved, enabled chat immediately. Manual delivery works with scheduling off and leaves the next scheduled time unchanged.
 
 - **Telegram** needs a chat ID and a bot token with permission to post photos.
 - **Rocket.Chat** needs the HTTPS server URL, room ID, user ID, and a token with permission to upload files to that room. Configure [protected file storage](https://docs.rocket.chat/docs/file-storage) when report contents should be available only to room members.

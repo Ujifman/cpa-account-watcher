@@ -10,6 +10,17 @@ Administrators receive regular snapshots of CLIProxyAPI accounts and quotas in s
 
 The plugin SHALL provide a separate report switch and recipient list in the protected Management Center settings. Scheduled reports SHALL be off by default. Each recipient SHALL have a Telegram or Rocket.Chat delivery type, chat settings, schedule and time zone. These settings SHALL persist across restarts.
 
+The interface SHALL persist confirmed chat edits and changes to either switch immediately without a tab-level save button.
+
+#### Scenario: Saving a new or edited chat
+- **WHEN** the administrator saves a chat in the editor
+- **THEN** the interface displays the saved schedule and makes manual delivery available for active chats
+- **AND** a failed save keeps the editor open with its input and an error while the saved list remains unchanged
+
+#### Scenario: Failed switch update
+- **WHEN** saving the global schedule switch or a chat switch fails
+- **THEN** the interface restores the previous switch state and shows an error
+
 #### Scenario: Independent controls
 - **WHEN** the administrator turns reports on or off
 - **THEN** event alerts continue under their existing rules
@@ -30,8 +41,8 @@ The plugin SHALL provide a separate report switch and recipient list in the prot
 The plugin SHALL provide a switch for each chat and a Send now action next to Edit. New chats and entries without a disabled flag SHALL be active by default. Pausing a chat SHALL survive a restart and preserve its credentials and schedule.
 
 #### Scenario: Pausing one chat
-- **WHEN** the administrator disables a chat and saves report settings
-- **THEN** the plugin blocks scheduled and manual deliveries to that chat and assigns no next run
+- **WHEN** the administrator disables a chat
+- **THEN** the plugin immediately blocks scheduled and manual deliveries to that chat and assigns no next run
 - **AND** other chats continue to work and resuming the chat does not replay missed reports
 
 #### Scenario: Sending before the next scheduled run
