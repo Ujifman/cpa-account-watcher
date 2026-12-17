@@ -352,7 +352,7 @@
       .report .buttons .checkbox {
         margin-right: 7px;
       }
-      .report .action.test:not(:disabled) {
+      .action.test:not(:disabled) {
         color: var(--primary-solid);
       }
       .report .next-report.paused {
@@ -476,6 +476,42 @@
         padding: 10px 0 0;
       }
 
+      dialog output, #delete-name {
+        overflow-wrap: anywhere;
+      }
+      dialog output[role='alert'] {
+        color: var(--error-color);
+      }
+      dialog output[role='alert'][aria-busy='true'] {
+        color: var(--text-secondary);
+      }
+      .zone-picker {
+        position: relative;
+      }
+      .zone-picker > button {
+        width: 100%;
+        margin-top: 6px;
+        justify-content: space-between;
+        font-weight: 400;
+      }
+      .zone-menu {
+        position: absolute;
+        width: 100%;
+        z-index: 1;
+        background: var(--floating-surface);
+        border: 1px solid var(--border-primary);
+        border-radius: 8px;
+        box-shadow: var(--floating-shadow);
+        padding: 8px;
+      }
+      .zone-menu select {
+        margin-top: 6px;
+        padding: 4px;
+        height: min(174px, 30vh);
+      }
+      .zone-menu option {
+        padding: 5px;
+      }
       .login {
         max-width: 440px;
         margin: 56px auto;
@@ -651,6 +687,12 @@
         grid-column: 1/-1;
         padding: 5px 0;
       }
+      .row output.success {
+        color: var(--success-color);
+      }
+      .row output.error {
+        color: var(--error-color);
+      }
       output {
         display: block;
         white-space: pre-wrap;
@@ -778,15 +820,6 @@
           </div>
           <div>
             <button
-              form="settings"
-              id="save"
-              class="primary"
-              data-tip="saveAlertsHelp"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg>
-              <span data-i18n="saveAlerts"></span>
-            </button>
-            <button
               form="reports-form"
               id="reports-save"
               hidden
@@ -824,7 +857,12 @@
         <form id="settings">
           <fieldset>
             <section class="card">
-              <div class="section-head"><h2 data-i18n="thresholds"></h2></div>
+              <div class="section-head">
+                <h2 data-i18n="thresholds"></h2>
+                <button id="save-thresholds" class="outline" data-tip="saveThresholdsHelp" disabled>
+                  <span data-i18n="saveThresholds"></span>
+                </button>
+              </div>
               <div class="fields">
                 <label
                   data-tip="thresholdHelp"
@@ -852,6 +890,7 @@
                 </svg>
                 <span data-i18n="modelPause"></span>
               </p>
+              <output id="save-result" aria-live="polite"></output>
             </section>
             <section class="card">
               <div class="section-head">
@@ -877,10 +916,6 @@
               <div id="recipients" class="list"></div>
             </section>
           </fieldset>
-          <footer>
-            <span data-i18n="testHint"></span>
-            <output id="save-result" aria-live="polite"></output>
-          </footer>
         </form>
         <section id="report-section" hidden>
           <button
@@ -1037,10 +1072,24 @@
         </fieldset>
       </form>
     </dialog>
+    <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-name">
+      <h2 id="delete-title" data-i18n="confirmDelete"></h2>
+      <p id="delete-name"></p>
+      <output role="alert"></output>
+      <footer>
+        <button type="button" class="outline" id="delete-cancel" data-tip="cancelHelp" autofocus>
+          <span data-i18n="cancel"></span>
+        </button>
+        <button type="button" class="outline danger" id="delete-confirm" data-tip="removeHelp">
+          <span data-i18n="remove"></span>
+        </button>
+      </footer>
+    </dialog>
     <dialog id="editor" aria-labelledby="editor-title">
       <form id="editor-form">
         <h2 id="editor-title"></h2>
         <div id="editor-fields"></div>
+        <output role="alert"></output>
         <footer>
           <button
             type="button"
@@ -1050,11 +1099,8 @@
           >
             <span data-i18n="cancel"></span>
           </button>
-          <button
-            class="primary"
-            data-tip="applyHelp"
-          >
-            <span data-i18n="apply"></span>
+          <button id="editor-submit" class="primary">
+            <span></span>
           </button>
         </footer>
       </form>
@@ -1079,10 +1125,19 @@
           <input data-report="cron" placeholder="0 9 * * 1-5" spellcheck="false" required />
           <small class="cron-error" aria-live="polite"></small>
         </label>
-        <label data-tip="zoneHelp">
-          <span data-i18n="zone"></span>
-          <input data-report="timezone" value="UTC" placeholder="Europe/Moscow" spellcheck="false" required />
-        </label>
+        <div class="zone-picker">
+          <label for="zone-toggle" id="zone-label" data-i18n="zone"></label>
+          <button id="zone-toggle" type="button" class="outline" aria-expanded="false" aria-controls="zone-menu"
+            aria-labelledby="zone-label zone-value" data-tip="zoneHelp">
+            <span id="zone-value"></span><span aria-hidden="true">▾</span>
+          </button>
+          <input type="hidden" data-report="timezone" value="UTC" />
+          <div class="zone-menu" id="zone-menu" hidden>
+            <input type="search" autocomplete="off" data-label="filterZone" data-tip="zoneHelp" />
+            <select size="6" data-label="zone" data-tip="zoneHelp"></select>
+            <small data-i18n="noZones" hidden></small>
+          </div>
+        </div>
         <label
           data-tip="chatIdHelp"
         >
@@ -1189,8 +1244,10 @@
           remember: "Remember me on this device",
           title: "Account notifications",
           subtitle: "Configure alert rules and schedule reports.",
-          saveAlertsHelp: "Save alert thresholds and recipients. Save reports separately.",
-          saveAlerts: "Save alerts",
+          saveThresholdsHelp: "Save error and quota thresholds only.",
+          saveThresholds: "Save thresholds",
+          saveRecipient: "Save",
+          saveRecipientHelp: "Save this alert recipient immediately.",
           saveReportsHelp: "Save chats, schedules and the schedule switch. Reports will follow the saved schedules.",
           saveReports: "Save reports",
           alertsHelp: "View alert thresholds and recipients. Switching tabs keeps both drafts.",
@@ -1211,7 +1268,7 @@
           recipient: "Recipient",
           channel: "Channel",
           actions: "Actions",
-          testHint: "Save the recipient before testing delivery.",
+          confirmDelete: "Delete this recipient?",
           reloadHelp: "Reload report settings without sending messages.",
           reload: "Retry loading",
           schedule: "Send on schedule",
@@ -1226,11 +1283,11 @@
           zoneNote: "Next run times use each chat’s time zone.",
           toggleHelp: "Start or pause delivery to this chat. Save reports to apply.",
           edit: "Edit",
-          editHelp: "Edit the recipient. Save changes on the tab after applying.",
+          editHelp: "Edit recipient settings.",
           test: "Test delivery",
           testHelp: "Test Connection sends a list of visible accounts. Save the recipient first, then check the chat for the message.",
           remove: "Remove",
-          removeHelp: "Remove the recipient from the list after saving.",
+          removeHelp: "Confirm to remove this recipient immediately.",
           connectionNote: "Background monitoring uses a management key stored in connection.json. A custom address is saved with the key.",
           dataDir: "Plugin data directory",
           urlHelp: "Account Watcher reads the address from the CPA configuration. Include the protocol and port. Omit /v0/management.",
@@ -1255,7 +1312,9 @@
           type: "Type",
           cronHelp: "Minute, hour, day of month, month, day of week. For example, 0 9 * * 1-5 runs weekdays at 09:00 in the selected time zone.",
           cron: "Cron schedule",
-          zoneHelp: "Time zone for scheduling and report timestamps, e.g. Europe/Moscow or UTC.",
+          filterZone: "Filter time zones",
+          noZones: "No matching time zones",
+          zoneHelp: "Choose a time zone for the schedule. Type part of a city or region to filter the list.",
           zone: "IANA time zone",
           chatIdHelp: "Target Telegram chat ID. Group IDs are usually negative. Grant the bot permission to post.",
           chatId: "Chat ID",
@@ -1290,12 +1349,12 @@
           verified: "Connection verified and saved.",
           confirmReset: "Reset the saved background URL and key?",
           dirty: "Unsaved changes.",
-          testing: "Testing…",
+          testing: "Sending test alert…",
           accounts: "Accounts found",
-          accepted: "Webhook accepted the message. Check the chat.",
-          partial: "Webhook accepted only part of the message.",
-          failed: "Webhook rejected the message.",
-          testError: "Could not start the test.",
+          accepted: "Recipient accepted the test alert.",
+          partial: "Recipient accepted only part of the test alert.",
+          failed: "Test alert delivery was not confirmed.",
+          testError: "Could not get the test result.",
           busy: "Report delivery in progress.",
           enableFirst: "Enable the chat and save reports first.",
           saveFirst: "Save this chat first.",
@@ -1368,8 +1427,10 @@
           remember: "在此设备上记住我",
           title: "账号通知",
           subtitle: "设置告警规则和报告发送计划。",
-          saveAlertsHelp: "保存告警阈值及接收人。报告需单独保存。",
-          saveAlerts: "保存告警",
+          saveThresholdsHelp: "仅保存错误和配额阈值。",
+          saveThresholds: "保存阈值",
+          saveRecipient: "保存",
+          saveRecipientHelp: "立即保存此告警接收人。",
           saveReportsHelp: "保存聊天、计划和定时开关。报告将按计划发送。",
           saveReports: "保存报告",
           alertsHelp: "查看告警阈值和接收人。切换标签页不会丢失草稿。",
@@ -1390,7 +1451,7 @@
           recipient: "接收人",
           channel: "渠道",
           actions: "操作",
-          testHint: "保存接收人后即可测试发送。",
+          confirmDelete: "删除此接收人？",
           reloadHelp: "重新加载报告设置，不发送消息。",
           reload: "重新加载",
           schedule: "定时发送",
@@ -1405,11 +1466,11 @@
           zoneNote: "下次运行时间按各聊天的时区显示。",
           toggleHelp: "启用或暂停此聊天的发送。保存报告后生效。",
           edit: "编辑",
-          editHelp: "编辑接收人。应用后请在标签页保存。",
+          editHelp: "编辑接收人设置。",
           test: "测试发送",
           testHelp: "发送包含可见账号列表的测试消息。请先保存接收人，然后在聊天中确认。",
           remove: "删除",
-          removeHelp: "保存后从列表中移除接收人。",
+          removeHelp: "确认后立即删除此接收人。",
           connectionNote: "后台监控使用保存在 connection.json 中的管理密钥。自定义地址会与密钥一起保存。",
           dataDir: "插件数据目录",
           urlHelp: "插件会从 CPA 配置中读取地址。请输入协议和端口，省略 /v0/management。",
@@ -1434,7 +1495,9 @@
           type: "类型",
           cronHelp: "分钟、小时、日、月、星期。例如 0 9 * * 1-5 表示所选时区周一至周五 09:00。",
           cron: "Cron 计划",
-          zoneHelp: "计划和报告时间使用的时区，例如 Europe/Moscow 或 UTC。",
+          filterZone: "筛选时区",
+          noZones: "没有匹配的时区",
+          zoneHelp: "选择计划时区。输入城市或区域名称的一部分以筛选列表。",
           zone: "IANA 时区",
           chatIdHelp: "Telegram 目标聊天 ID，群组 ID 通常为负数。请允许机器人发言。",
           chatId: "聊天 ID",
@@ -1469,12 +1532,12 @@
           verified: "连接已验证并保存。",
           confirmReset: "重置已保存的后台地址和密钥？",
           dirty: "有未保存的更改。",
-          testing: "正在测试…",
+          testing: "正在发送测试告警…",
           accounts: "找到的账号",
-          accepted: "Webhook 已接收消息。请检查聊天。",
-          partial: "Webhook 仅接收了部分消息。",
-          failed: "Webhook 拒绝了消息。",
-          testError: "无法开始测试。",
+          accepted: "接收方已接收测试告警。",
+          partial: "接收方仅收到部分测试告警。",
+          failed: "未确认测试告警是否发送成功。",
+          testError: "无法获取测试结果。",
           busy: "正在发送报告。",
           enableFirst: "请先启用聊天并保存报告。",
           saveFirst: "请先保存此聊天。",
@@ -1547,8 +1610,10 @@
           remember: "在此裝置記住我",
           title: "帳號通知",
           subtitle: "設定警示規則和報告排程。",
-          saveAlertsHelp: "儲存警示門檻及收件者。報告需另行儲存。",
-          saveAlerts: "儲存警示",
+          saveThresholdsHelp: "僅儲存錯誤和配額門檻。",
+          saveThresholds: "儲存門檻",
+          saveRecipient: "儲存",
+          saveRecipientHelp: "立即儲存此警示收件者。",
           saveReportsHelp: "儲存聊天室、排程和排程開關。報告將依排程傳送。",
           saveReports: "儲存報告",
           alertsHelp: "檢視警示門檻和收件者。切換分頁會保留兩邊的草稿。",
@@ -1569,7 +1634,7 @@
           recipient: "收件者",
           channel: "管道",
           actions: "操作",
-          testHint: "儲存收件者後即可測試傳送。",
+          confirmDelete: "刪除此收件者？",
           reloadHelp: "重新載入報告設定，不傳送訊息。",
           reload: "重新載入",
           schedule: "依排程傳送",
@@ -1584,11 +1649,11 @@
           zoneNote: "下次執行時間依各聊天室的時區顯示。",
           toggleHelp: "啟用或暫停此聊天室的傳送。儲存報告後生效。",
           edit: "編輯",
-          editHelp: "編輯收件者。套用後請在分頁儲存。",
+          editHelp: "編輯收件者設定。",
           test: "測試傳送",
           testHelp: "傳送包含可見帳號清單的測試訊息。請先儲存收件者，再到聊天室確認。",
           remove: "移除",
-          removeHelp: "儲存後從清單移除收件者。",
+          removeHelp: "確認後立即刪除此收件者。",
           connectionNote: "背景監控使用儲存在 connection.json 的管理金鑰。自訂位址會與金鑰一起儲存。",
           dataDir: "外掛資料目錄",
           urlHelp: "外掛會從 CPA 設定讀取位址。請輸入通訊協定和連接埠，省略 /v0/management。",
@@ -1613,7 +1678,9 @@
           type: "類型",
           cronHelp: "分鐘、小時、日、月、星期。例如 0 9 * * 1-5 表示所選時區週一至週五 09:00。",
           cron: "Cron 排程",
-          zoneHelp: "排程和報告時間使用的時區，例如 Europe/Moscow 或 UTC。",
+          filterZone: "篩選時區",
+          noZones: "沒有符合的時區",
+          zoneHelp: "選擇排程時區。輸入城市或區域名稱的一部分以篩選清單。",
           zone: "IANA 時區",
           chatIdHelp: "Telegram 目標聊天室 ID，群組 ID 通常為負數。請允許機器人發言。",
           chatId: "聊天室 ID",
@@ -1648,12 +1715,12 @@
           verified: "連線已驗證並儲存。",
           confirmReset: "重設已儲存的背景網址和金鑰？",
           dirty: "有未儲存的變更。",
-          testing: "正在測試…",
+          testing: "正在傳送測試警示…",
           accounts: "找到的帳號",
-          accepted: "Webhook 已接收訊息。請檢查聊天室。",
-          partial: "Webhook 僅接收部分訊息。",
-          failed: "Webhook 拒絕了訊息。",
-          testError: "無法開始測試。",
+          accepted: "接收方已收到測試警示。",
+          partial: "接收方僅收到部分測試警示。",
+          failed: "無法確認測試警示是否傳送成功。",
+          testError: "無法取得測試結果。",
           busy: "正在傳送報告。",
           enableFirst: "請先啟用聊天室並儲存報告。",
           saveFirst: "請先儲存此聊天室。",
@@ -1726,8 +1793,10 @@
           remember: "Ghi nhớ tôi trên thiết bị này",
           title: "Thông báo tài khoản",
           subtitle: "Cấu hình quy tắc cảnh báo và lịch báo cáo.",
-          saveAlertsHelp: "Lưu ngưỡng và người nhận cảnh báo. Lưu báo cáo riêng.",
-          saveAlerts: "Lưu cảnh báo",
+          saveThresholdsHelp: "Chỉ lưu ngưỡng lỗi và hạn mức.",
+          saveThresholds: "Lưu ngưỡng",
+          saveRecipient: "Lưu",
+          saveRecipientHelp: "Lưu ngay người nhận cảnh báo này.",
           saveReportsHelp: "Lưu cuộc trò chuyện, lịch và trạng thái bật lịch. Báo cáo sẽ được gửi theo lịch.",
           saveReports: "Lưu báo cáo",
           alertsHelp: "Xem ngưỡng và người nhận cảnh báo. Chuyển thẻ vẫn giữ cả hai bản nháp.",
@@ -1748,7 +1817,7 @@
           recipient: "Người nhận",
           channel: "Kênh",
           actions: "Thao tác",
-          testHint: "Lưu người nhận trước khi thử gửi.",
+          confirmDelete: "Xóa người nhận này?",
           reloadHelp: "Tải lại cài đặt báo cáo mà không gửi tin nhắn.",
           reload: "Tải lại",
           schedule: "Gửi theo lịch",
@@ -1763,11 +1832,11 @@
           zoneNote: "Lần chạy tới hiển thị theo múi giờ của từng cuộc trò chuyện.",
           toggleHelp: "Bật hoặc tạm dừng gửi đến đây. Lưu báo cáo để áp dụng.",
           edit: "Chỉnh sửa",
-          editHelp: "Sửa người nhận. Sau khi áp dụng, lưu thay đổi trên thẻ.",
+          editHelp: "Sửa cài đặt người nhận.",
           test: "Thử gửi",
           testHelp: "Gửi thử danh sách tài khoản hiển thị. Lưu người nhận trước rồi kiểm tra tin nhắn.",
           remove: "Xóa",
-          removeHelp: "Xóa người nhận khỏi danh sách sau khi lưu.",
+          removeHelp: "Xác nhận để xóa ngay người nhận này.",
           connectionNote: "Giám sát nền dùng khóa quản trị lưu trong connection.json. Địa chỉ tùy chỉnh được lưu cùng khóa.",
           dataDir: "Thư mục dữ liệu của plugin",
           urlHelp: "Plugin đọc địa chỉ từ cấu hình CPA. Nhập giao thức và cổng, bỏ /v0/management.",
@@ -1792,7 +1861,9 @@
           type: "Loại",
           cronHelp: "Phút, giờ, ngày trong tháng, tháng, thứ. Ví dụ 0 9 * * 1-5 chạy lúc 09:00 từ thứ Hai đến thứ Sáu theo múi giờ đã chọn.",
           cron: "Lịch cron",
-          zoneHelp: "Múi giờ cho lịch và báo cáo, ví dụ Europe/Moscow hoặc UTC.",
+          filterZone: "Lọc múi giờ",
+          noZones: "Không tìm thấy múi giờ",
+          zoneHelp: "Chọn múi giờ cho lịch. Nhập một phần tên thành phố hoặc khu vực để lọc.",
           zone: "Múi giờ IANA",
           chatIdHelp: "ID cuộc trò chuyện Telegram. ID nhóm thường âm. Cho phép bot gửi tin nhắn.",
           chatId: "ID cuộc trò chuyện",
@@ -1827,12 +1898,12 @@
           verified: "Đã xác minh và lưu kết nối.",
           confirmReset: "Đặt lại địa chỉ và khóa chạy nền đã lưu?",
           dirty: "Có thay đổi chưa lưu.",
-          testing: "Đang kiểm tra…",
+          testing: "Đang gửi cảnh báo thử…",
           accounts: "Tài khoản tìm thấy",
-          accepted: "Webhook đã nhận tin nhắn. Kiểm tra cuộc trò chuyện.",
-          partial: "Webhook chỉ nhận một phần tin nhắn.",
-          failed: "Webhook từ chối tin nhắn.",
-          testError: "Không thể bắt đầu kiểm tra.",
+          accepted: "Bên nhận đã chấp nhận cảnh báo thử.",
+          partial: "Bên nhận chỉ chấp nhận một phần cảnh báo thử.",
+          failed: "Chưa xác nhận được việc gửi cảnh báo thử.",
+          testError: "Không thể lấy kết quả thử nghiệm.",
           busy: "Đang gửi báo cáo.",
           enableFirst: "Bật cuộc trò chuyện và lưu báo cáo trước.",
           saveFirst: "Lưu cuộc trò chuyện này trước.",
@@ -1905,8 +1976,10 @@
           remember: "이 기기에서 로그인 유지",
           title: "계정 알림",
           subtitle: "알림 규칙과 보고서 일정을 설정하세요.",
-          saveAlertsHelp: "알림 기준과 수신자를 저장합니다. 보고서는 따로 저장하세요.",
-          saveAlerts: "알림 저장",
+          saveThresholdsHelp: "오류 및 할당량 임계값만 저장합니다.",
+          saveThresholds: "임계값 저장",
+          saveRecipient: "저장",
+          saveRecipientHelp: "이 알림 수신자를 즉시 저장합니다.",
           saveReportsHelp: "채팅, 일정, 예약 상태를 저장합니다. 저장한 일정에 따라 보고서를 보냅니다.",
           saveReports: "보고서 저장",
           alertsHelp: "알림 기준과 수신자를 봅니다. 탭을 바꿔도 양쪽 초안이 유지됩니다.",
@@ -1927,7 +2000,7 @@
           recipient: "수신자",
           channel: "채널",
           actions: "작업",
-          testHint: "수신자를 저장한 후 전송을 테스트하세요.",
+          confirmDelete: "이 수신자를 삭제할까요?",
           reloadHelp: "메시지 전송 없이 보고서 설정을 다시 불러옵니다.",
           reload: "다시 불러오기",
           schedule: "예약 전송",
@@ -1942,11 +2015,11 @@
           zoneNote: "다음 실행 시간은 각 채팅의 시간대로 표시됩니다.",
           toggleHelp: "이 채팅의 전송을 시작하거나 중단합니다. 적용하려면 보고서를 저장하세요.",
           edit: "편집",
-          editHelp: "수신자를 편집합니다. 적용 후 탭에서 변경 사항을 저장하세요.",
+          editHelp: "수신자 설정을 편집합니다.",
           test: "전송 테스트",
           testHelp: "표시되는 계정 목록을 테스트 메시지로 보냅니다. 수신자를 먼저 저장하고 채팅을 확인하세요.",
           remove: "삭제",
-          removeHelp: "저장하면 목록에서 수신자가 삭제됩니다.",
+          removeHelp: "확인하면 수신자가 즉시 삭제됩니다.",
           connectionNote: "백그라운드 모니터링에는 connection.json에 저장된 관리 키가 사용됩니다. 직접 지정한 주소는 키와 함께 저장됩니다.",
           dataDir: "플러그인 데이터 디렉터리",
           urlHelp: "플러그인이 CPA 설정에서 주소를 읽습니다. 프로토콜과 포트를 포함하고 /v0/management는 제외하세요.",
@@ -1971,7 +2044,9 @@
           type: "유형",
           cronHelp: "분, 시, 일, 월, 요일 순입니다. 예를 들어 0 9 * * 1-5는 선택한 시간대 기준 평일 09:00에 실행됩니다.",
           cron: "Cron 일정",
-          zoneHelp: "일정과 보고서에 사용할 시간대입니다. 예를 들어 Europe/Moscow 또는 UTC입니다.",
+          filterZone: "시간대 검색",
+          noZones: "일치하는 시간대가 없습니다",
+          zoneHelp: "일정의 시간대를 선택하세요. 도시 또는 지역 이름의 일부를 입력해 검색하세요.",
           zone: "IANA 시간대",
           chatIdHelp: "Telegram 채팅 ID입니다. 그룹 ID는 대개 음수입니다. 봇에 메시지 전송 권한을 주세요.",
           chatId: "채팅 ID",
@@ -2006,12 +2081,12 @@
           verified: "연결을 확인하고 저장했습니다.",
           confirmReset: "저장한 백그라운드 주소와 키를 초기화할까요?",
           dirty: "저장하지 않은 변경 사항이 있습니다.",
-          testing: "테스트 중…",
+          testing: "테스트 알림을 보내는 중…",
           accounts: "찾은 계정",
-          accepted: "웹훅이 메시지를 받았습니다. 채팅을 확인하세요.",
-          partial: "웹훅이 메시지 일부만 받았습니다.",
-          failed: "웹훅이 메시지를 거부했습니다.",
-          testError: "테스트를 시작하지 못했습니다.",
+          accepted: "수신자가 테스트 알림을 수락했습니다.",
+          partial: "수신자가 테스트 알림의 일부만 수락했습니다.",
+          failed: "테스트 알림 전송이 확인되지 않았습니다.",
+          testError: "테스트 결과를 가져오지 못했습니다.",
           busy: "보고서 전송 중입니다.",
           enableFirst: "먼저 채팅을 켜고 보고서를 저장하세요.",
           saveFirst: "먼저 이 채팅을 저장하세요.",
@@ -2084,8 +2159,10 @@
           remember: "Bu cihazda beni hatırla",
           title: "Hesap bildirimleri",
           subtitle: "Uyarı kurallarını ve rapor takvimini ayarlayın.",
-          saveAlertsHelp: "Uyarı eşiklerini ve alıcılarını kaydeder. Raporları ayrı kaydedin.",
-          saveAlerts: "Uyarıları kaydet",
+          saveThresholdsHelp: "Yalnızca hata ve kota eşiklerini kaydeder.",
+          saveThresholds: "Eşikleri kaydet",
+          saveRecipient: "Kaydet",
+          saveRecipientHelp: "Bu uyarı alıcısını hemen kaydeder.",
           saveReportsHelp: "Sohbetleri, zamanlamaları ve etkinlik durumunu kaydeder. Raporlar plana göre gönderilir.",
           saveReports: "Raporları kaydet",
           alertsHelp: "Uyarı eşiklerini ve alıcıları gösterir. Sekme değişince iki taslak da korunur.",
@@ -2106,7 +2183,7 @@
           recipient: "Alıcı",
           channel: "Kanal",
           actions: "İşlemler",
-          testHint: "Gönderimi sınamadan önce alıcıyı kaydedin.",
+          confirmDelete: "Bu alıcı silinsin mi?",
           reloadHelp: "Mesaj göndermeden rapor ayarlarını yeniden yükler.",
           reload: "Yeniden yükle",
           schedule: "Zamanlanmış gönderim",
@@ -2121,11 +2198,11 @@
           zoneNote: "Sonraki çalıştırma saati sohbetin saat diliminde gösterilir.",
           toggleHelp: "Bu sohbete gönderimi başlatır veya duraklatır. Uygulamak için raporları kaydedin.",
           edit: "Düzenle",
-          editHelp: "Alıcıyı düzenler. Uyguladıktan sonra sekmede kaydedin.",
+          editHelp: "Alıcı ayarlarını düzenleyin.",
           test: "Gönderimi sına",
           testHelp: "Görünen hesap listesini test mesajı olarak gönderir. Önce alıcıyı kaydedin, ardından sohbeti kontrol edin.",
           remove: "Kaldır",
-          removeHelp: "Kaydedince alıcıyı listeden kaldırır.",
+          removeHelp: "Onayladığınızda alıcı hemen silinir.",
           connectionNote: "Arka planda izleme için connection.json dosyasındaki yönetim anahtarı kullanılır. Özel adres anahtarla birlikte kaydedilir.",
           dataDir: "Eklenti veri dizini",
           urlHelp: "Eklenti adresi CPA yapılandırmasından okur. Protokolü ve portu ekleyin. /v0/management yolunu yazmayın.",
@@ -2150,7 +2227,9 @@
           type: "Tür",
           cronHelp: "Dakika, saat, ayın günü, ay, haftanın günü. Örneğin 0 9 * * 1-5 seçili saat diliminde hafta içi 09:00'da çalışır.",
           cron: "Cron zamanlaması",
-          zoneHelp: "Zamanlama ve raporda kullanılacak saat dilimi, örneğin Europe/Moscow veya UTC.",
+          filterZone: "Saat dilimlerini filtrele",
+          noZones: "Eşleşen saat dilimi yok",
+          zoneHelp: "Zamanlama için saat dilimini seçin. Filtrelemek için şehir veya bölge adının bir kısmını yazın.",
           zone: "IANA saat dilimi",
           chatIdHelp: "Telegram sohbet kimliği. Grup kimlikleri genellikle negatiftir. Bota yazma izni verin.",
           chatId: "Sohbet kimliği",
@@ -2185,12 +2264,12 @@
           verified: "Bağlantı doğrulandı ve kaydedildi.",
           confirmReset: "Kayıtlı arka plan adresi ve anahtarı sıfırlansın mı?",
           dirty: "Kaydedilmemiş değişiklikler var.",
-          testing: "Sınanıyor…",
+          testing: "Test uyarısı gönderiliyor…",
           accounts: "Bulunan hesaplar",
-          accepted: "Webhook mesajı kabul etti. Sohbeti kontrol edin.",
-          partial: "Webhook mesajın bir kısmını kabul etti.",
-          failed: "Webhook mesajı reddetti.",
-          testError: "Test başlatılamadı.",
+          accepted: "Alıcı test uyarısını kabul etti.",
+          partial: "Alıcı test uyarısının yalnızca bir bölümünü kabul etti.",
+          failed: "Test uyarısının gönderimi doğrulanamadı.",
+          testError: "Test sonucu alınamadı.",
           busy: "Rapor gönderiliyor.",
           enableFirst: "Önce sohbeti etkinleştirip raporları kaydedin.",
           saveFirst: "Önce bu sohbeti kaydedin.",
@@ -2263,8 +2342,10 @@
           remember: "Запомнить на этом устройстве",
           title: "Уведомления об аккаунтах",
           subtitle: "Правила алертов и доставка сводок по расписанию.",
-          saveAlertsHelp: "Сохраняет пороги и получателей алертов. Настройки сводок сохраняются отдельно.",
-          saveAlerts: "Сохранить алерты",
+          saveThresholdsHelp: "Сохраняет только пороги ошибок и квот и окно подсчёта.",
+          saveThresholds: "Сохранить пороги",
+          saveRecipient: "Сохранить",
+          saveRecipientHelp: "Сразу сохраняет настройки этого получателя алертов.",
           saveReportsHelp: "Сохраняет список чатов, расписания и выключатель сводок. Отправка начнётся по расписанию.",
           saveReports: "Сохранить сводки",
           alertsHelp: "Показать пороги и получателей алертов. Черновики обеих вкладок сохраняются при переключении.",
@@ -2285,7 +2366,7 @@
           recipient: "Получатель",
           channel: "Канал",
           actions: "Действия",
-          testHint: "Проверка доставки доступна после сохранения получателя.",
+          confirmDelete: "Удалить получателя?",
           reloadHelp: "Повторно запрашивает настройки сводок без отправки сообщений.",
           reload: "Повторить загрузку",
           schedule: "Отправлять по расписанию",
@@ -2300,11 +2381,11 @@
           zoneNote: "Время ближайшего запуска указано в часовом поясе чата.",
           toggleHelp: "Включает или приостанавливает отправку в этот чат. Сохраните сводки, чтобы применить изменение.",
           edit: "Редактировать",
-          editHelp: "Открывает настройки получателя. Применённые правки нужно сохранить на вкладке.",
+          editHelp: "Открывает настройки получателя.",
           test: "Проверить доставку",
           testHelp: "Отправляет тестовое сообщение с видимыми плагину аккаунтами. Сначала сохраните получателя. Проверьте, что сообщение появилось в чате.",
           remove: "Удалить",
-          removeHelp: "Исключает получателя из списка. Изменения вступят в силу после сохранения.",
+          removeHelp: "После подтверждения получатель будет сразу удалён.",
           connectionNote: "Для фонового мониторинга плагин сохраняет ключ управления в connection.json. Если указать свой адрес, он сохранится вместе с ключом.",
           dataDir: "Каталог данных плагина",
           urlHelp: "Плагин берёт адрес из конфигурации CPA. Укажите протокол и порт без пути /v0/management.",
@@ -2329,7 +2410,9 @@
           type: "Тип",
           cronHelp: "Пять полей: минута, час, день месяца, месяц, день недели. Например, 0 9 * * 1-5 — по будням в 09:00 по указанному часовому поясу.",
           cron: "Расписание cron",
-          zoneHelp: "Часовой пояс расписания и времени в отчёте. Например, Europe/Moscow или UTC.",
+          filterZone: "Поиск часового пояса",
+          noZones: "Часовые пояса не найдены",
+          zoneHelp: "Выберите часовой пояс расписания. Для поиска введите часть названия города или региона, например mos.",
           zone: "Часовой пояс IANA",
           chatIdHelp: "ID чата Telegram, в который бот отправляет сообщения. У групп ID обычно отрицательный. Бот должен иметь право писать в чат.",
           chatId: "ID чата",
@@ -2364,12 +2447,12 @@
           verified: "Подключение проверено и сохранено.",
           confirmReset: "Сбросить сохранённые адрес и ключ фонового мониторинга?",
           dirty: "Есть несохранённые изменения.",
-          testing: "Проверяем…",
+          testing: "Отправляем тестовый алерт…",
           accounts: "Найдены аккаунты",
-          accepted: "Вебхук принял сообщение. Проверьте чат.",
-          partial: "Вебхук принял только часть сообщения.",
-          failed: "Вебхук не принял сообщение.",
-          testError: "Не удалось запустить тест.",
+          accepted: "Получатель принял тестовый алерт.",
+          partial: "Получатель принял только часть тестового алерта.",
+          failed: "Отправка тестового алерта не подтверждена.",
+          testError: "Не удалось получить результат проверки.",
           busy: "Сводка уже отправляется.",
           enableFirst: "Включите чат и сохраните сводки для отправки.",
           saveFirst: "Сначала сохраните настройки этого чата.",
@@ -2488,6 +2571,9 @@
         translate(document);
         for (const template of document.querySelectorAll('template')) translate(template.content);
         // Keep drafts, focus and in-flight requests intact when CPA switches languages.
+        for (const [i, item] of alerts.items.entries()) {
+          updateAlertTest(rows.children[i], item);
+        }
         for (const [i, item] of reports.items.entries()) {
           const row = reports.rows.children[i];
           updateSendButton(row, item);
@@ -2793,7 +2879,7 @@
       const alerts = {
         form,
         rows,
-        save: byId('save'),
+        save: byId('save-thresholds'),
         result: byId('save-result'),
         count: byId('alert-count'),
         items: [],
@@ -2808,6 +2894,7 @@
       };
       let reportTimer;
       let reportRevision = 0;
+      const alertTests = new Map();
       const savedChats = new WeakMap();
       const sending = new Set();
 
@@ -2815,7 +2902,7 @@
         closeHelp();
         byId('alerts-tab').setAttribute('aria-pressed', String(!show));
         byId('reports-tab').setAttribute('aria-pressed', String(show));
-        form.hidden = alerts.save.hidden = show;
+        form.hidden = show;
         byId('report-section').hidden = !show;
         reports.save.hidden = !show || reportForm.hidden;
       }
@@ -2824,10 +2911,8 @@
 
       function changed(group) {
         group.dirty = true;
+        group.save.disabled = false;
         setLabel(group.result, 'dirty');
-        if (group === alerts) {
-          for (const button of rows.querySelectorAll('.test')) button.disabled = true;
-        }
       }
       form.oninput = () => changed(alerts);
       enabled.onchange = () => {
@@ -2835,28 +2920,59 @@
         updateTimes();
       };
 
-      async function testConnection(item, test, result) {
-        test.disabled = true;
-        result.hidden = false;
-        result.textContent = t('testing');
+      function updateAlertTest(row, item) {
+        const state = alertTests.get(item.id);
+        const button = row.querySelector('.test');
+        button.disabled = !state || state.pending;
+        const output = row.querySelector('output');
+        output.className = '';
+        output.hidden = false;
+        if (state?.pending) {
+          output.textContent = t('testing');
+        } else if (state?.error) {
+          output.className = 'error';
+          output.textContent = t('testError') + ' ' + state.error;
+        } else if (state?.result) {
+          const { accountRead, delivery } = state.result;
+          const accepted = delivery.status === 'accepted';
+          const lines = [t(delivery.status)];
+          if (!accepted && delivery.message) {
+            const detail = apiMessage(delivery.message);
+            lines.push(detail);
+            if (item.type === 'telegram' && /HTTP (400|401|403|404)$/.test(detail)) lines.push(t('botError'));
+          }
+          lines.push(accountRead.status === 'ok'
+            ? t('accounts') + ': ' + accountRead.names.join(', ')
+            : t(accountRead.status === 'empty' ? 'noAccounts' : 'accountError'));
+          output.className = accepted && accountRead.status !== 'error' ? 'success' : 'error';
+          output.textContent = lines.join('\n');
+        } else {
+          output.textContent = '';
+          output.hidden = true;
+        }
+      }
+
+      async function testConnection(item) {
+        const state = alertTests.get(item.id);
+        if (!state || state.pending) return;
+        state.pending = true;
+        state.error = '';
+        state.result = null;
+        updateAlertTest(rows.children[alerts.items.indexOf(item)], item);
         try {
-          const { accountRead, delivery } = await api('/test-connection', 'POST', { webhookId: item.id });
-          const read =
-            accountRead.status === 'ok'
-              ? t('accounts') + ': ' + accountRead.names.join(', ')
-              : t(accountRead.status === 'empty' ? 'noAccounts' : 'accountError');
-          const statuses = {
-            accepted: t('accepted'),
-            partial: t('partial'),
-            failed: t('failed'),
-          };
-          result.textContent =
-            read + '\n' + statuses[delivery.status] +
-            (delivery.status !== 'accepted' && delivery.message ? '\n' + apiMessage(delivery.message) : '');
+          const result = await api('/test-connection', 'POST', { webhookId: item.id });
+          if (!['accepted', 'partial', 'failed'].includes(result.delivery?.status) ||
+              !['ok', 'empty', 'error'].includes(result.accountRead?.status) ||
+              (result.accountRead.status === 'ok' && !Array.isArray(result.accountRead.names)))
+            throw new Error(t('badReply'));
+          state.result = result;
         } catch (error) {
-          result.textContent = t('testError') + ' ' + error.message;
+          state.error = error.message;
         } finally {
-          test.disabled = alerts.dirty;
+          state.pending = false;
+          const index = alerts.items.findIndex((entry) => entry.id === item.id);
+          if (index >= 0 && alertTests.get(item.id) === state)
+            updateAlertTest(rows.children[index], alerts.items[index]);
         }
       }
 
@@ -2937,19 +3053,135 @@
             row.querySelector('.next-report').remove();
             if (item.type === 'json') setLabel(channel, 'json');
             else channel.textContent = channels[item.type];
-            test.disabled = !item.id || group.dirty;
-            test.onclick = () => testConnection(item, test, row.querySelector('output'));
+            updateAlertTest(row, item);
+            test.onclick = () => testConnection(item);
           }
           row.querySelector('.edit').onclick = () => edit(group, index);
-          row.querySelector('.remove').onclick = () => {
-            group.items.splice(index, 1);
-            changed(group);
-            render(group);
-          };
+          row.querySelector('.remove').onclick = () => confirmRemoval(group, item);
           describeControls(row);
           group.rows.append(row);
         }
         if (scheduled) updateTimes();
+      }
+
+      async function saveDialog(dialog, action) {
+        if (dialog.inert) return;
+        const output = dialog.querySelector('output');
+        output.setAttribute('aria-busy', 'true');
+        output.textContent = t('saving');
+        dialog.inert = true;
+        dialog.oncancel = (event) => event.preventDefault();
+        try {
+          await action();
+          dialog.close();
+        } catch (error) {
+          output.textContent = t('saveFailed') + ' ' + error.message;
+          output.scrollIntoView({ block: 'nearest' });
+        } finally {
+          output.removeAttribute('aria-busy');
+          dialog.inert = false;
+          dialog.oncancel = null;
+        }
+      }
+
+      async function saveRecipients(webhooks, previousId) {
+        // The API replaces the whole configuration. Keep unfinished threshold edits local.
+        const saved = await api('/settings', 'PUT', { ...alerts.thresholds, webhooks });
+        alertTests.delete(previousId);
+        displayRecipients(saved.webhooks);
+      }
+
+      const deleteDialog = byId('delete-dialog');
+      byId('delete-cancel').onclick = () => deleteDialog.close();
+      deleteDialog.onclose = () => {
+        if (!deleteDialog.open) byId('delete-confirm').onclick = null;
+      };
+
+      function confirmRemoval(group, item) {
+        closeHelp();
+        byId('delete-name').textContent = item.name;
+        deleteDialog.querySelector('output').textContent = '';
+        byId('delete-confirm').onclick = () => saveDialog(deleteDialog, async () => {
+          const remaining = group.items.filter((entry) => entry !== item);
+          if (group === alerts) return saveRecipients(remaining, item.id);
+          // A deletion must not publish other draft schedules, tokens or toggle changes.
+          if (item.id) {
+            const { enabled, recipients } = reports.saved;
+            reports.saved = await saveReports(enabled, recipients.filter((entry) => entry.id !== item.id));
+            reportRevision++;
+          }
+          reports.items = remaining;
+          reports.dirty = enabled.checked !== reports.saved.enabled ||
+            remaining.some((chat) => savedChats.get(chat) !== !chat.disabled);
+          if (!reports.dirty) setLabel(reports.result, 'reportsSaved');
+          render(reports);
+          refreshReportTimes(reports.saved);
+        });
+        deleteDialog.showModal();
+      }
+
+      function setupZonePicker(fields, value) {
+        const picker = fields.querySelector('.zone-picker');
+        const toggle = picker.querySelector('button');
+        const menu = picker.querySelector('.zone-menu');
+        const search = menu.querySelector('input');
+        const list = menu.querySelector('select');
+        const label = picker.querySelector('#zone-value');
+        // Keep aliases already accepted by CPA even if the browser lists only canonical names.
+        const zones = new Set(['UTC', ...Intl.supportedValuesOf('timeZone'), value.value]);
+        label.textContent = value.value;
+
+        function filter() {
+          const query = search.value.trim().toLowerCase().replaceAll(' ', '_');
+          const matches = [...zones].filter((zone) => zone.toLowerCase().includes(query));
+          // Prefer the start of a city name (e.g. Moscow before Hermosillo for "mos").
+          const startsWith = (zone) => zone.toLowerCase().split('/').some((part) => part.startsWith(query));
+          if (query) matches.sort((a, b) => Number(startsWith(b)) - Number(startsWith(a)));
+          list.replaceChildren(...matches.map((zone) => new Option(zone, zone)));
+          list.hidden = !matches.length;
+          menu.querySelector('small').hidden = !!matches.length;
+          if (matches.length) list.value = query ? matches[0] : value.value;
+        }
+        function close() {
+          menu.hidden = true;
+          toggle.setAttribute('aria-expanded', 'false');
+        }
+        function select() {
+          if (!list.value) return;
+          label.textContent = value.value = list.value;
+          close();
+          toggle.focus();
+        }
+        toggle.onclick = () => {
+          if (!menu.hidden) return close();
+          search.value = '';
+          search.placeholder = t('filterZone');
+          menu.hidden = false;
+          toggle.setAttribute('aria-expanded', 'true');
+          filter();
+          search.focus();
+          menu.scrollIntoView({ block: 'nearest' });
+        };
+        search.oninput = filter;
+        list.onclick = (event) => {
+          if (event.target.tagName === 'OPTION') select();
+        };
+        menu.onkeydown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            close();
+            toggle.focus();
+          } else if (event.key === 'Enter') {
+            event.preventDefault();
+            select();
+          } else if (event.target === search && event.key === 'ArrowDown' && !list.hidden) {
+            event.preventDefault();
+            list.focus();
+          }
+        };
+        picker.onfocusout = (event) => {
+          if (!picker.contains(event.relatedTarget)) close();
+        };
       }
 
       function edit(group, index) {
@@ -2957,7 +3189,12 @@
         const initial = group.items[index] || {};
         const fields = byId(scheduled ? 'report-row' : 'row').content.firstElementChild.cloneNode(true);
         editorFields.replaceChildren(fields);
-        describeControls(fields);
+        editor.querySelector('output').textContent = '';
+        const submit = byId('editor-submit');
+        submit.dataset.tip = scheduled ? 'applyHelp' : 'saveRecipientHelp';
+        submit.dataset.help = t(submit.dataset.tip);
+        setLabel(submit.querySelector('span'), scheduled ? 'apply' : 'saveRecipient');
+        describeControls(editor);
         setLabel(byId('editor-title'), scheduled ? 'chatSettings' : 'recipientSettings');
         const attr = scheduled ? 'data-report' : 'data-field';
         const inputs = Array.from(fields.querySelectorAll('[' + attr + ']'));
@@ -2994,6 +3231,7 @@
         chooseChannel();
         type.onchange = chooseChannel;
         if (scheduled) {
+          setupZonePicker(fields, field('timezone'));
           const cron = field('cron');
           const error = fields.querySelector('.cron-error');
           function validateCron() {
@@ -3037,7 +3275,12 @@
               }
             } else item[name] = value;
           }
-          if (scheduled && initial.cron === item.cron && initial.timezone === item.timezone) {
+          if (!scheduled) {
+            const recipients = alerts.items.slice();
+            recipients[index ?? recipients.length] = item;
+            return saveDialog(editor, () => saveRecipients(recipients, initial.id));
+          }
+          if (initial.cron === item.cron && initial.timezone === item.timezone) {
             item.nextRun = initial.nextRun;
           }
           if (index === undefined) group.items.push(item);
@@ -3061,11 +3304,21 @@
       byId('reports-add').onclick = () => edit(reports);
 
       function display(settings) {
-        byId('threshold').value = settings.errorThreshold;
-        byId('window').value = settings.errorWindowSeconds;
-        byId('quotas').value = settings.quotaRemainingThresholds.join(', ');
-        alerts.items = settings.webhooks.map(({ id, name, type }) => ({ id, name, type }));
+        const { errorThreshold, errorWindowSeconds, quotaRemainingThresholds } = settings;
+        byId('threshold').value = errorThreshold;
+        byId('window').value = errorWindowSeconds;
+        byId('quotas').value = quotaRemainingThresholds.join(', ');
+        alerts.thresholds = { errorThreshold, errorWindowSeconds, quotaRemainingThresholds };
         alerts.dirty = false;
+        alerts.save.disabled = true;
+        displayRecipients(settings.webhooks);
+      }
+
+      function displayRecipients(webhooks) {
+        alerts.items = webhooks.map(({ id, name, type }) => ({ id, name, type }));
+        for (const { id } of alerts.items) {
+          if (id && !alertTests.has(id)) alertTests.set(id, { pending: false });
+        }
         render(alerts);
       }
 
@@ -3074,6 +3327,7 @@
         key = token;
         byId('key').value = '';
         try {
+          alertTests.clear();
           display(await api('/settings', 'GET'));
           if (!restoring) {
             const warning = byId('login-warning');
@@ -3135,6 +3389,11 @@
         }
       }
 
+      function saveReports(enabled, items) {
+        const recipients = items.map(({ nextRun, invalidCron, ...item }) => item);
+        return api('/reports/settings', 'PUT', { enabled, recipients });
+      }
+
       async function save(group) {
         const fields = group.form.querySelector('fieldset');
         if (fields.disabled) return;
@@ -3144,10 +3403,7 @@
         group.result.textContent = t('saving');
         try {
           if (scheduled) {
-            const recipients = reports.items.map(({ nextRun, invalidCron, ...item }) => item);
-            showReportSettings(
-              await api('/reports/settings', 'PUT', { enabled: enabled.checked, recipients }),
-            );
+            showReportSettings(await saveReports(enabled.checked, reports.items));
           } else {
             const raw = byId('quotas').value.trim();
             const tokens = raw ? raw.split(',').map((value) => value.trim()) : [];
@@ -3172,7 +3428,8 @@
             if (!byId('report-section').hidden && !editor.open) edit(reports, index);
           }
         } finally {
-          fields.disabled = group.save.disabled = false;
+          fields.disabled = false;
+          group.save.disabled = !scheduled && !alerts.dirty;
         }
       }
       for (const group of [alerts, reports]) {
@@ -3234,7 +3491,8 @@
       function showReportSettings(settings) {
         reportRevision++;
         enabled.checked = settings.enabled;
-        reports.items = settings.recipients;
+        reports.saved = settings;
+        reports.items = settings.recipients.map((item) => ({ ...item }));
         for (const item of reports.items) savedChats.set(item, !item.disabled);
         reports.dirty = false;
         render(reports);

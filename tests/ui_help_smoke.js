@@ -54,10 +54,13 @@
  const alerts = {errorThreshold:5,errorWindowSeconds:600,quotaRemainingThresholds:[30,20,10],webhooks:[]};
  let reports = {enabled:true,recipients:[]};
  let firstReportRead = true;
+ let rejectSave = false;
+ let testReply = {accountRead:{status:'ok', names:['example']}, delivery:{status:'accepted'}};
  let keySource = 'missing';
  const dataDir = '/plugins/data/<em>測試</em>/' + 'a'.repeat(100);
  window.fetch = async (path, req) => {
   requests.push({path, method:req.method, body:req.body && JSON.parse(req.body)});
+  if (rejectSave && req.method === 'PUT') return Response.json({error:'fixture error'}, {status:400});
   if (path.endsWith('/connection')) {
    if (req.method === 'PUT') keySource = JSON.parse(req.body).clear ? 'missing' : 'settings';
    return new Response(JSON.stringify({source:keySource,url:'http://127.0.0.1:8431',dataDir}));
@@ -74,7 +77,14 @@
    }
    return new Response(JSON.stringify(reports));
   }
-  if (path.endsWith('/settings')) return new Response(JSON.stringify(alerts));
+  if (path.endsWith('/test-connection')) return Response.json(testReply, {status:testReply.error ? 503 : 200});
+  if (path.endsWith('/settings')) {
+   if (req.method === 'PUT') {
+    Object.assign(alerts, JSON.parse(req.body));
+    alerts.webhooks = alerts.webhooks.map(({name,type,id},i) => ({name,type,id:id || 'hook-' + i}));
+   }
+   return Response.json(alerts);
+  }
   throw new Error('Неожиданный сетевой запрос: ' + path);
  };
  function escape() {
@@ -169,6 +179,9 @@
  await $('reports-reload').onclick();
 
  $('alerts-tab').click();
+ assert(!$('save') && $('save-thresholds').disabled, 'Лишняя кнопка сохранения');
+ $('threshold').value = '8';
+ $('threshold').dispatchEvent(new Event('input',{bubbles:true}));
  $('add').click();
  const value = (attr, name, value) => {
   const input = $('editor-fields').querySelector('[' + attr + '=' + name + ']');
@@ -181,8 +194,20 @@
  }
  value('data-field','name','Дежурный');
  value('data-field','url','https://example.invalid/chat');
- $('editor-form').requestSubmit();
- await tick();
+ const submitEditor = () => $('editor-form').onsubmit({preventDefault(){}});
+ assert($('editor-submit').textContent.trim() === 'Сохранить', 'Нет сохранения в диалоге');
+ rejectSave = true;
+ await submitEditor();
+ assert($('editor').open && $('editor').querySelector('output').textContent.includes('fixture error') &&
+  !$('recipients').children.length && $('editor-fields').querySelector('[data-field=name]').value === 'Дежурный',
+  'Ошибка сохранения закрыла редактор или применила черновик');
+ rejectSave = false;
+ const beforeSave = requests.length;
+ const firstSave = submitEditor();
+ await submitEditor();
+ await firstSave;
+ assert(requests.length === beforeSave + 1 && !$('editor').open && alerts.webhooks.length === 1 && alerts.errorThreshold === 5 &&
+  $('threshold').value === '8' && !$('save-thresholds').disabled, 'Сохранение получателя затронуло пороги');
  const hook = $('recipients').firstElementChild;
  $('reports-tab').click();
  $('reports-add').click();
@@ -192,6 +217,27 @@
  }
  value('data-report','name','Сводка');
  value('data-report','cron','0 9 * * 1-5');
+ const zone = $('editor-fields').querySelector('[data-report=timezone]');
+ const toggleZone = $('editor-fields').querySelector('.zone-picker button');
+ const searchZone = $('zone-menu').querySelector('input');
+ const zones = $('zone-menu').querySelector('select');
+ assert(zone.type === 'hidden' && zone.value === 'UTC', 'Неверный часовой пояс по умолчанию');
+ toggleZone.click();
+ checkVisibleControls();
+ assert(zones.options.length > 300 && zones.value === 'UTC', 'Неполный список часовых поясов');
+ searchZone.value = 'wrong-zone';
+ searchZone.dispatchEvent(new Event('input'));
+ assert(zones.hidden && visible($('zone-menu').querySelector('small')) && zone.value === 'UTC',
+  'Произвольное значение попало в расписание');
+ searchZone.value = 'MoS';
+ searchZone.dispatchEvent(new Event('input'));
+ assert([...zones.options].every(o => o.value.toLowerCase().includes('mos')) && zones.value === 'Europe/Moscow',
+  'Фильтр часовых поясов');
+ searchZone.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+ assert(zone.value === 'Europe/Moscow' && $('zone-menu').hidden && $('editor').open, 'Выбор зоны закрыл редактор');
+ toggleZone.click();
+ searchZone.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+ assert($('zone-menu').hidden && $('editor').open, 'Escape не закрыл список');
  choose('ko');
  assert($('editor-fields').querySelector('[data-report="name"]').value === 'Сводка' &&
   $('editor-title').textContent === translations.ko.chatSettings, 'Switching lost the report draft');
@@ -201,10 +247,10 @@
  $('alerts-tab').click();
  const count = requests.length;
  const test = hook.querySelector('.test');
- assert(test.disabled, 'Несохранённый вебхук доступен для теста');
+ assert(!test.disabled, 'Для проверки требуется второе сохранение');
  test.scrollIntoView({block:'center'});
  const tooltip = hover(test);
- assert(tooltip.textContent.includes('сохраните'), 'У отключённой кнопки нет справки');
+ assert(tooltip.textContent === translations.ru.testHelp, 'У кнопки теста нет справки');
  const box = tooltip.getBoundingClientRect();
  assert(box.left >= 0 && box.right <= document.documentElement.clientWidth, 'Справка выходит за ширину экрана');
  window.dispatchEvent(new Event('resize'));
@@ -232,7 +278,11 @@
  assert(chat('.test').disabled && chat('.chat-enabled').checked, 'Неверное состояние нового чата');
  await $('reports-form').onsubmit({preventDefault(){}});
  const savedReports = requests.at(-1).body;
- assert(savedReports.recipients[0].timezone === 'UTC' && !('webhooks' in savedReports), 'Неверный черновик сводок');
+ assert(savedReports.recipients[0].timezone === 'Europe/Moscow' && !('webhooks' in savedReports), 'Неверный черновик сводок');
+ chat('.edit').click();
+ assert($('zone-value').textContent === 'Europe/Moscow', 'Потерян часовой пояс при редактировании');
+ $('cancel').click();
+ await tick();
  checkVisibleControls();
  const beforeSend = requests.length;
  assert(hover(chat('.test')).textContent.includes('Отправить сейчас'), 'Нет подсказки для ручной отправки');
@@ -255,6 +305,12 @@
  await $('reports-form').onsubmit({preventDefault(){}});
  assert(!chat('.test').disabled && !reports.enabled && !reports.recipients[0].disabled,
   'Общее расписание блокирует ручной запуск или чат не возобновлён');
+ checkbox.click();
+ chat('.remove').click();
+ assert($('delete-dialog').open && $('delete-name').textContent === 'Сводка', 'Нет подтверждения удаления чата');
+ await $('delete-confirm').onclick();
+ assert(!reports.recipients.length && !reports.enabled && checkbox.checked && !chat('.test'),
+  'Удаление чата применило черновик расписания или не сохранилось');
  $('alerts-tab').click();
  hook.querySelector('.edit').click();
  value('data-field','name','Отменённая правка');
@@ -262,7 +318,73 @@
  await tick();
  await $('settings').onsubmit({preventDefault(){}});
  const savedAlerts = requests.at(-1).body;
- assert(savedAlerts.webhooks[0].name === 'Дежурный' && !('recipients' in savedAlerts), 'Черновик алертов изменился');
+ assert(savedAlerts.webhooks[0].name === 'Дежурный' && !('recipients' in savedAlerts) &&
+  savedAlerts.errorThreshold === 8 && $('save-thresholds').disabled, 'Ошибка сохранения порогов');
+ $('add').click();
+ value('data-field','type','telegram');
+ value('data-field','name','Telegram');
+ value('data-field','chatId','-10042');
+ value('data-field','botToken','111:fixture-token');
+ const editorClosed = new Promise(resolve => $('editor').addEventListener('close',resolve,{once:true}));
+ $('editor-submit').click();
+ await editorClosed;
+ const telegram = selector => $('recipients').lastElementChild.querySelector(selector);
+ assert(!telegram('.test').disabled && alerts.webhooks.length === 2, 'Получатель не сохранён');
+ const beforeTest = requests.length;
+ const pendingTest = telegram('.test').onclick();
+ assert(telegram('.test').disabled && visible(telegram('output')) &&
+  telegram('output').textContent === translations.ru.testing, 'Нет статуса отправки теста');
+ telegram('.test').click();
+ await pendingTest;
+ assert(requests.length === beforeTest+1 && requests.at(-1).path.endsWith('/test-connection') &&
+  requests.at(-1).method === 'POST' && JSON.stringify(requests.at(-1).body) === '{"webhookId":"hook-1"}',
+  'Повтор теста или неверный получатель');
+ assert(visible(telegram('output')) && telegram('output').textContent.includes(translations.ru.accepted),
+  'Нет подтверждения приёма Telegram: ' + telegram('output').textContent);
+ $('threshold').dispatchEvent(new Event('input',{bubbles:true}));
+ assert(!telegram('.test').disabled, 'Правка порога отключила тест сохранённого получателя');
+ testReply = {accountRead:{status:'error'}, delivery:{status:'failed',message:'получатель вернул HTTP 403'}};
+ const beforeDelete = requests.length;
+ $('recipients').firstElementChild.querySelector('.remove').click();
+ assert($('delete-dialog').open && $('delete-name').textContent === 'Дежурный' &&
+  document.activeElement === $('delete-cancel'), 'Нет безопасного подтверждения удаления');
+ checkVisibleControls();
+ $('delete-cancel').click();
+ assert(requests.length === beforeDelete && alerts.webhooks.length === 2, 'Отмена удалила получателя');
+ $('recipients').firstElementChild.querySelector('.remove').click();
+ rejectSave = true;
+ await $('delete-confirm').onclick();
+ assert($('delete-dialog').open && $('recipients').children.length === 2 &&
+  $('delete-dialog').querySelector('output').textContent.includes('fixture error'), 'Потеря получателя после ошибки');
+ rejectSave = false;
+ const pendingFailure = telegram('.test').onclick();
+ await $('delete-confirm').onclick();
+ assert(!$('delete-dialog').open && alerts.webhooks.length === 1 && alerts.webhooks[0].name === 'Telegram',
+  'Удаление не сохранилось');
+ await pendingFailure;
+ assert(visible(telegram('output')) && telegram('output').textContent.startsWith(translations.ru.failed) &&
+  telegram('output').textContent.includes('HTTP 403') && telegram('output').textContent.includes(translations.ru.accountError),
+  'Нет ошибки доставки или чтения аккаунтов');
+ testReply = {accountRead:{status:'ok',names:['a'.repeat(500)]},
+  delivery:{status:'partial',message:'Принято частей: 1. получатель вернул HTTP 500'}};
+ await telegram('.test').onclick();
+ assert(telegram('output').textContent.startsWith(translations.ru.partial) &&
+  telegram('output').textContent.includes('HTTP 500') && telegram('output').scrollWidth <= telegram('output').clientWidth,
+  'Нет статуса частичной отправки или строка выходит за границы');
+ choose('en');
+ assert(telegram('output').textContent.startsWith(translations.en.partial), 'Статус не переведён');
+ choose('ru');
+ testReply = {error:'Account Watcher is not running'};
+ await telegram('.test').onclick();
+ assert(telegram('output').textContent.includes(translations.ru.serviceUnavailable) && !telegram('.test').disabled,
+  'Ошибка API не показана или повтор теста заблокирован');
+ telegram('.edit').click();
+ value('data-field','chatId','-10043');
+ await submitEditor();
+ assert(!telegram('.test').disabled && telegram('output').hidden && requests.at(-1).body.webhooks[0].chatId === '-10043',
+  'Изменённый чат не сохранён или остался результат старого теста');
+ assert(!('botToken' in requests.at(-1).body.webhooks[0]) && requests.at(-1).body.errorThreshold === 8,
+  'Сохранение повторно передало секрет или сбросило порог');
  document.body.dataset.uiHelpTest = 'passed';
 })().catch(error => {
  document.body.dataset.uiHelpTest = 'failed';

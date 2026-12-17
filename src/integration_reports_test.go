@@ -69,6 +69,20 @@ func setupReportFixture(t *testing.T, base string) *reportFixture {
 	}
 
 	telegram := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" && r.URL.Path == "/bot111:fixture-token/sendMessage" {
+			var msg struct {
+				ChatID string `json:"chat_id"`
+				Text   string `json:"text"`
+			}
+			if json.NewDecoder(r.Body).Decode(&msg) != nil || msg.ChatID != "-10042" ||
+				!strings.HasPrefix(msg.Text, messageText("test")+"\n") || strings.Count(msg.Text, "\n") < 3 {
+				t.Error("unexpected Telegram test alert")
+				w.WriteHeader(400)
+				return
+			}
+			fmt.Fprint(w, `{"ok":true}`)
+			return
+		}
 		if r.Method != "POST" || r.URL.Path != "/bot111:fixture-token/sendPhoto" || !readPNG(w, r, "photo") || r.FormValue("chat_id") != "-10042" {
 			t.Error("unexpected Telegram report request")
 			w.WriteHeader(400)

@@ -246,6 +246,20 @@ plugins:
 	if sc, raw = cpaRequest(t, base, "GET", resourcePath, "", nil); sc != 200 || !bytes.Contains(raw, []byte("Test Connection")) {
 		t.Fatalf("plugin page: %d %s", sc, raw)
 	}
+	telegram := settings{ErrorThreshold: 1, ErrorWindowSeconds: 60, QuotaRemainingThresholds: []int{}, Webhooks: []webhook{
+		{Name: "Telegram", Type: "telegram", ChatID: "-10042", BotToken: "111:fixture-token"}}}
+	body, _ := json.Marshal(telegram)
+	sc, raw = cpaRequest(t, base, "PUT", settingsPath, "fixture-management", body)
+	var savedAlerts publicSettings
+	if sc != 200 || json.Unmarshal(raw, &savedAlerts) != nil || len(savedAlerts.Webhooks) != 1 || savedAlerts.Webhooks[0].ID == "" {
+		t.Fatalf("Telegram recipient save failed: %d", sc)
+	}
+	body, _ = json.Marshal(map[string]string{"webhookId": savedAlerts.Webhooks[0].ID})
+	sc, raw = cpaRequest(t, base, "POST", testPath, "fixture-management", body)
+	var result testResult
+	if sc != 200 || json.Unmarshal(raw, &result) != nil || result.Delivery.Status != "accepted" || len(result.AccountRead.Names) != 2 {
+		t.Fatalf("Telegram alert test failed: %d %s", sc, raw)
+	}
 	cfg := settings{ErrorThreshold: 1, ErrorWindowSeconds: 60, QuotaRemainingThresholds: []int{}, Webhooks: []webhook{
 		{ID: "fail", Name: "Failing hook", Type: "json", URL: hooks.URL + "/fail"},
 		{ID: "ok", Name: "Healthy hook", Type: "json", URL: hooks.URL + "/ok"}}}
@@ -364,7 +378,7 @@ plugins:
 		t.Fatal("cannot read manual report recipients")
 	}
 	sendPath := "/v0/management" + reportSendRoute
-	body, _ := json.Marshal(map[string]string{"recipientId": saved.Recipients[2].ID})
+	body, _ = json.Marshal(map[string]string{"recipientId": saved.Recipients[2].ID})
 	if sc, _ := cpaRequest(t, base, "POST", sendPath, "", body); sc != 401 && sc != 403 {
 		t.Fatalf("manual send without authorization: %d", sc)
 	}

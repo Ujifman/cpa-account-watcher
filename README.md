@@ -125,11 +125,11 @@ The plugin verifies account access before saving the key in plaintext in `connec
 
 Set the number of errors and a window in seconds. The plugin also alerts when an account enters a cooldown affecting at least one model. For quota alerts, enter up to ten distinct remaining-quota percentages, such as `30, 20, 10`.
 
-On the **Alerts** tab, under **Alert recipients**, add one or more recipients. Telegram uses a bot token and chat ID. Rocket.Chat alerts use an incoming webhook URL. A generic JSON webhook accepts an HTTPS URL and optional request headers. Click **Apply** to update the draft, then **Save alerts** and use the paper plane button (**Test Connection**) to check delivery and see which accounts the plugin can read.
+Click **Save thresholds** to apply the rules. Under **Alert recipients**, add one or more recipients. Telegram uses a bot token and chat ID. Rocket.Chat alerts use an incoming webhook URL. A generic JSON webhook accepts an HTTPS URL and optional request headers. Click **Save** in the dialog to update the recipient immediately. Use the paper plane button to check delivery and see which accounts the plugin can read. Confirming deletion removes a recipient immediately.
 
 ## Schedule PNG reports
 
-On the **PNG reports** tab, add chats, enable reports and click **Save reports**. Each tab saves independently. Each chat has a five-field cron expression and an IANA time zone. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
+On the **PNG reports** tab, add chats, enable reports and click **Save reports**. Confirming deletion removes a chat immediately without applying other edits. Each chat has a five-field cron expression and an IANA time zone. Open the time zone list and type part of a city or region to filter it. For example, `0 9 * * 1-5` with `Europe/Moscow` sends reports at 09:00 on weekdays. Reports are disabled by default and missed runs are skipped.
 
 Use the switch beside a chat and save to pause or resume it without losing its settings. The paper plane beside the pencil sends a fresh PNG report to that saved, enabled chat immediately. Manual delivery works with scheduling off and leaves the next scheduled time unchanged.
 
