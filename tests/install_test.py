@@ -1,6 +1,7 @@
 """Exercise install.sh in a temporary tree with a simulated Linux service."""
 
 import hashlib
+import os
 import platform
 import subprocess
 import tempfile
@@ -66,14 +67,20 @@ class InstallerTest(unittest.TestCase):
         script = INSTALLER.read_text().replace("[[ $EUID == 0 ]]", "true")
         for path in ("/proc", "/etc/systemd", "/run/lock", "/var/backups"):
             script = script.replace(path, str(self.root) + path)
+        # The rollback uses real open descriptors, independent of the simulated service.
+        script = script.replace(str(self.root / "proc/self/fd"), "/proc/self/fd")
+        self.tmp = self.root / "tmp"
+        self.tmp.mkdir()
         (self.root / "install.sh").write_text(SYSTEMCTL + script)
 
     def install(self, answer="", success=True):
         result = subprocess.run(
             ["bash", "install.sh"], cwd=self.root, input=f"{answer}\ny\n",
-            text=True, capture_output=True, timeout=10,
+            text=True, capture_output=True, timeout=10, env={**os.environ, "TMPDIR": str(self.tmp)},
         )
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        self.assertFalse((self.root / "var/backups").exists())
+        self.assertEqual(list(self.tmp.iterdir()), [])
         return result.stdout + result.stderr
 
     def assertAutomatic(self, expected, answer=""):
@@ -173,6 +180,18 @@ class InstallerTest(unittest.TestCase):
         self.assertIn("Restoring files", self.install(self.root / "custom", success=False))
         self.assertEqual(self.config.read_bytes(), original)
         self.assertFalse(self.drop.exists())
+        self.assertFalse(self.library.exists())
+
+    def test_failed_upgrade_restores_replaced_files_without_backups(self):
+        self.install(self.root / "first")
+        self.library.write_bytes(b"previous build")
+        self.config.write_text("api-keys: [test]\nplugins:\n  enabled: false\n  dir: modules\n")
+        self.config.chmod(0o640)
+        files = [self.library, self.config, self.drop]
+        before = [(p.read_bytes(), p.stat().st_mode) for p in files]
+        (self.root / "forced").write_bytes(f"{DATA_KEY}=unexpected\0".encode())
+        self.assertIn("Restoring files", self.install(self.root / "second", success=False))
+        self.assertEqual(before, [(p.read_bytes(), p.stat().st_mode) for p in files])
 
 
 if __name__ == "__main__":

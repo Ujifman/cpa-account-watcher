@@ -28,7 +28,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 
 # Inspect the running service without printing credentials.
 cat >"$tmp/inspect_service.py" <<'PY'
-import os, sys
+import hashlib, os, sys
 from pathlib import Path
 import yaml
 
@@ -129,11 +129,12 @@ binary = lib.read_bytes()
 if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:20] == bytes([3, 0, machine, 0])
         and b'ACCOUNT_WATCHER_DATA_DIR' in binary):
     sys.exit(f'Expected the Account Watcher library for Linux {arch}.')
-(tmp / 'original').write_bytes(source)
+(tmp / 'digest').write_text(hashlib.sha256(source).hexdigest())
 text = enable(text, ['plugins', 'enabled'])
 text = enable(text, ['plugins', 'configs', 'account-watcher', 'enabled'])
 text = enable(text, ['observability', 'usage', 'usage-statistics-enabled'])
-(tmp / 'new').write_text(text)
+if text != source.decode():
+    (tmp / 'new').write_text(text)
 for name, path in [('config', config), ('plugins', root), ('automatic', automatic), ('data', data)]:
     if any(ord(c) < 32 for c in str(path)):
         sys.exit('Invalid path.')
@@ -207,7 +208,7 @@ loaded() { grep -Fq "cliproxy-plugin-account-watcher-${hash:0:32}.so" "/proc/$1/
 change_env=false
 if [[ -e $drop || -e $tmp/env ]] && ! cmp -s "$tmp/env" "$drop"; then change_env=true; fi
 change_yaml=false
-cmp -s "$tmp/new" "$config" || change_yaml=true
+[[ ! -f $tmp/new ]] || change_yaml=true
 if ! $change_env && ! $change_yaml && cmp -s "$lib" "$dest" && loaded "$pid"; then
     echo "Already installed and loaded. Data directory: $data"
     exit 0
@@ -225,14 +226,12 @@ fi
 read -r answer
 [[ $answer =~ ^([Yy]|[Дд]|yes|да)$ ]] || exit 0
 [[ $(main_pid) == "$pid" ]] || fail 'CPA process changed. Run the installer again.'
-cmp -s "$config" "$tmp/original" || fail 'Configuration changed. Run the installer again.'
-mkdir -p /var/backups
-backup=$(mktemp -d /var/backups/account-watcher.XXXXXXXX)
-echo "Backup: $backup"
-cp -a -- "$config" "$backup/config.yaml"
-[[ ! -e $dest ]] || cp -a -- "$dest" "$backup/account-watcher.so"
-[[ ! -e $drop ]] || cp -a -- "$drop" "$backup/90-account-watcher.conf"
-printf '%s\n' "$config" "$dest" "$drop" "$data" >"$backup/paths"
+check_config() {
+    local digest
+    digest=$(sha256sum <"$config")
+    [[ ${digest%% *} == "$(<"$tmp/digest")" ]] || fail 'Configuration changed. Run the installer again.'
+}
+check_config
 (umask 022; mkdir -p -- "$(dirname "$dest")")
 if [[ ! -d $data ]]; then
     (umask 022; mkdir -p -- "$(dirname "$data")")
@@ -249,20 +248,23 @@ if [[ ${owner%:*} != 0 ]]; then
     done
 fi
 
+# Keep replaced inodes open only until verification finishes. No backup files.
+restore() {
+    local file=$1 previous=/proc/self/fd/$2
+    if [[ -f $previous ]]; then
+        [[ $file -ef $previous ]] || cp -L --preserve=all --remove-destination -- "$previous" "$file"
+    else
+        rm -f -- "$file"
+    fi
+}
 rollback() {
     trap - EXIT INT TERM
     set +e
-    echo "Installation interrupted. Restoring files from $backup" >&2
+    echo 'Installation interrupted. Restoring files.' >&2
     systemctl stop "$unit"
-    if $change_yaml; then cp -a -- "$backup/config.yaml" "$config"; fi
-    for file in "$dest" "$drop"; do
-        if [[ $file == "$drop" ]] && ! $change_env; then continue; fi
-        if [[ -f $backup/${file##*/} ]]; then
-            cp -a -- "$backup/${file##*/}" "$file"
-        else
-            rm -f -- "$file"
-        fi
-    done
+    if $change_yaml; then restore "$config" 6; fi
+    restore "$dest" 7
+    if $change_env; then restore "$drop" 8; fi
     if $change_env; then systemctl daemon-reload; fi
     systemctl start "$unit" || echo "Check $unit manually!" >&2
     rm -rf -- "$tmp"
@@ -273,11 +275,18 @@ if $restart; then
     trap 'systemctl start "$unit"; rm -rf -- "$tmp"' EXIT
     systemctl stop "$unit"
 fi
-cmp -s "$config" "$tmp/original" || fail 'Configuration changed. Run the installer again.'
+check_config
+if $change_yaml; then
+    exec 6<"$config"
+    cp --attributes-only --preserve=all -- "$config" "$tmp/new"
+fi
+exec 7</dev/null 8</dev/null
+if [[ -f $dest ]]; then exec 7<"$dest"; fi
+if $change_env && [[ -f $drop ]]; then exec 8<"$drop"; fi
 trap rollback EXIT
 cmp -s "$lib" "$dest" || install -m 0644 "$lib" "$dest"
 # Publish the library before enabling it so CPA can discover it on reload.
-if $change_yaml; then cat "$tmp/new" >"$config"; fi
+if $change_yaml; then mv -fT -- "$tmp/new" "$config"; fi
 if $change_env; then
     if [[ -f $tmp/env ]]; then
         install -D -m 0644 "$tmp/env" "$drop"
