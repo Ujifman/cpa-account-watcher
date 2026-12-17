@@ -41,9 +41,10 @@ func TestCPAInterfaceRequiresExactListener(t *testing.T) {
 		address := "http://" + host
 		client := newCPA(address, "")
 		if client.validateCPAURL(address) == nil {
-			t.Fatal("address accepted without an installer-supplied listener")
+			t.Fatal("address accepted without a configured listener")
 		}
-		client.listenerURL = address
+		ip := network.IP.String()
+		client.listenerURL = listenerURL(serverSettings{}, serverSettings{Host: &ip})
 		if err := client.validateCPAURL(address); err != nil {
 			t.Fatal(err)
 		}
@@ -68,6 +69,34 @@ func TestLegacyConnectionUsesConfiguredAddress(t *testing.T) {
 	}
 	if conn, _ := client.connection(); conn.URL != "http://127.0.0.1:9417" || conn.Key != "legacy" {
 		t.Fatal("legacy connection did not retain the saved key and configured address")
+	}
+}
+
+func TestSavingDefaultConnectionFollowsListener(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"files":[]}`))
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	client := newCPA(server.URL, "")
+	client.listenerURL = server.URL
+	w, err := newWatcher(filepath.Join(dir, "settings.json"), client, newDelivery())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.stop()
+	body := []byte(`{"key":"saved-secret","url":"` + server.URL + `"}`)
+	result := w.manage(managementRequest{"PUT", connectionRoute, body})
+	if result.StatusCode != 200 || !bytes.Contains(result.Body, []byte(server.URL)) || bytes.Contains(result.Body, []byte("secret")) {
+		t.Fatalf("unexpected connection response, status %d", result.StatusCode)
+	}
+
+	restarted := newCPA("https://[::1]:9001", "")
+	if err := restarted.loadConnection(filepath.Join(dir, connectionFile)); err != nil {
+		t.Fatal(err)
+	}
+	if conn, source := restarted.connection(); conn.URL != restarted.baseURL || conn.Key != "saved-secret" || source != "settings" {
+		t.Fatal("saving the default URL pinned it or lost the management key")
 	}
 }
 

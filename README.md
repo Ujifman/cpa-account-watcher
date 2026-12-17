@@ -42,13 +42,19 @@ Start with a running CPA service. Install Bash, Python 3 with PyYAML (`python3-y
 sudo bash install.sh
 ```
 
-For another unit, run `sudo bash install.sh proxy.service`. Review the detected paths and confirm the restart during a maintenance window. Restarting CPA disconnects active clients.
+For another unit, run `sudo bash install.sh proxy.service`. Review the paths and the restart plan before confirming. A restart disconnects active clients.
 
 Press Enter to accept the displayed directory or type an absolute path. Choosing the automatic path leaves `ACCOUNT_WATCHER_DATA_DIR` unset. A custom selection is saved in `90-account-watcher.conf`. On upgrades, the prompt respects an existing service override. The installer refuses to switch away from existing data.
 
-The installer backs up affected files under `/var/backups/account-watcher.*`, enables the settings below and saves the detected CPA listener in `ACCOUNT_WATCHER_DEFAULT_URL`. It checks the library and effective path after restart and attempts to restore the previous files if startup or verification fails.
+The installer backs up affected files under `/var/backups/account-watcher.*`, copies the library and enables the plugin and usage statistics in YAML. It checks the library hash in the running process and the effective data path. If verification fails, it attempts to restore the previous files.
 
-**Switching to automatic storage.** Stop CPA, back up your files and put `settings.json`, `reports.json` and `connection.json`, if present, in the new directory. Preserve ownership and permissions. Remove the old `ACCOUNT_WATCHER_DATA_DIR` assignment from the service drop-in and check for a YAML `data-dir` override. Keep `ACCOUNT_WATCHER_DEFAULT_URL`. Run `sudo systemctl daemon-reload` and start CPA with the updated library. Check the saved connection and schedules. The plugin never moves files automatically.
+- **First install.** When enabling the plugin changes the configuration, CPA can load it without restarting. The installer waits up to five seconds before falling back to a restart.
+- **Upgrade.** Replacing a loaded library at the same path requires a restart. So does changing the service environment or adding a missing library when the YAML already enables it.
+- **Repeat install.** If the exact build is loaded and the settings match, the installer exits without restarting.
+
+A standard installation needs no systemd environment overrides. The installer reloads systemd only when it changes its own drop-in.
+
+**Switching to automatic storage.** Stop CPA, back up your files and put `settings.json`, `reports.json` and `connection.json`, if present, in the new directory. Preserve ownership and permissions. Remove the old `ACCOUNT_WATCHER_DATA_DIR` assignment from the service drop-in and check for a YAML `data-dir` override. Remove the obsolete `ACCOUNT_WATCHER_DEFAULT_URL` assignment. The new plugin ignores it. The installer removes it from its own drop-in on upgrade. Run `sudo systemctl daemon-reload` and start CPA with the updated library. Check the saved connection and schedules. The plugin never moves files automatically.
 
 ### Manual installation
 
@@ -72,9 +78,8 @@ Set the server-side environment variables as needed, then restart CLIProxyAPI.
 | Variable | Purpose |
 | --- | --- |
 | `ACCOUNT_WATCHER_CPA_KEY` | Plain-text CLIProxyAPI management key used by the plugin to read account and quota data. Defaults to `MANAGEMENT_PASSWORD`. |
-| `ACCOUNT_WATCHER_CPA_URL` | Management API address. Defaults to the listener detected by the installer, then `http://127.0.0.1:8317`. |
+| `ACCOUNT_WATCHER_CPA_URL` | Optional Management API address override. The same local address checks apply. |
 | `ACCOUNT_WATCHER_DATA_DIR` | Optional [data directory](#data-directory) override. Mount the directory on a persistent volume when using Docker. |
-| `ACCOUNT_WATCHER_DEFAULT_URL` | Exact local listener URL normally supplied by the installer. Only use the actual CPA scheme, local IP and port. |
 | `ACCOUNT_WATCHER_LANGUAGE` | Language for outbound alerts, test messages and PNG reports. Choose `en`, `ru`, `zh-CN`, `zh-TW`, `vi`, `ko` or `tr` and restart CPA. Unset keeps Russian for existing installations. |
 
 ### Install in Docker
@@ -108,7 +113,11 @@ Use a glibc-based CPA image with native plugins enabled. The example assumes the
 
 Open **Account Watcher** in the CLIProxyAPI Management Center and enter your management key. On a trusted device, optionally select **Remember me on this device**. This requires HTTPS or localhost and browser storage. The browser stores the encrypted credential and a non-exportable encryption key in IndexedDB. Anyone using the same browser profile can reopen the plugin. Signing out clears the remembered login and leaves background monitoring active.
 
-For background monitoring, open **Settings** and check the Management API address. Use a loopback address such as `http://127.0.0.1:8317` or the exact scheme, IP address and port detected by `install.sh` from the CPA listener. The IP must belong to a local interface on the CPA server. Omit the URL path. Rerun the installer after changing the listener or upgrading from a loopback-only installer. Click **Use sign-in key**, or enter another management key and click **Verify and save**. The saved address takes precedence over `ACCOUNT_WATCHER_CPA_URL` and the installer default.
+Open **Settings** and check the detected Management API address. Click **Use sign-in key**, or enter a management key and click **Verify and save**. Store installations follow the same steps. Enable usage statistics in CPA for usage events.
+
+Account Watcher reads `server.host`, `server.port` and `server.tls.enable` from the CPA configuration when the plugin loads. Legacy top-level fields are supported. An empty host or `0.0.0.0` uses `127.0.0.1`. The IPv6 wildcard `::` uses `::1`. The default port is 8317. Only loopback addresses and the exact configured local IP, scheme and port are accepted. Omit the URL path. HTTPS requires a trusted certificate valid for the chosen host.
+
+A saved custom address takes priority over `ACCOUNT_WATCHER_CPA_URL`, followed by the detected address. Saving the suggested address stores only the key. To follow future configuration changes after an upgrade, verify and save the connection once with the detected address. Restart CPA after changing its listener. If a previously saved address is stale, use **Reset connection** and verify the key again.
 
 The plugin verifies account access before saving the key in plaintext in `connection.json` (mode `0600`) on the CPA server. It takes effect immediately and survives restarts. **Reset connection** removes the saved address and key and restores the environment fallback, first `ACCOUNT_WATCHER_CPA_KEY`, then `MANAGEMENT_PASSWORD`. Restrict access to the data directory and its backups because they hold the management key, webhook credentials and bot tokens.
 

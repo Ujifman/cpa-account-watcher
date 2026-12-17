@@ -26,11 +26,8 @@ drop=/etc/systemd/system/$unit.d/90-account-watcher.conf
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
-# Keep keys and YAML content out of the console.
-cp -- "$lib" "$tmp/account-watcher.so"
-lib=$tmp/account-watcher.so
+# Inspect the running service without printing credentials.
 cat >"$tmp/inspect_service.py" <<'PY'
-import ipaddress
 import os, sys
 from pathlib import Path
 import yaml
@@ -120,10 +117,10 @@ automatic = service_path(configured) if configured and configured.strip() else r
 override = env.get('ACCOUNT_WATCHER_DATA_DIR')
 data = cwd / override if override else automatic
 
-# Re-evaluate the live process after restart, including externally supplied overrides.
+# Check the effective directory after installation.
 if sys.argv[2] == 'verify':
     if str(config) != (tmp / 'config').read_text() or os.path.abspath(data) != sys.argv[3]:
-        sys.exit('The restarted service uses a different configuration or data directory.')
+        sys.exit('The service uses a different configuration or data directory.')
     sys.exit(0)
 
 lib, arch = Path(sys.argv[2]), sys.argv[3]
@@ -136,22 +133,6 @@ if not (binary.startswith(b'\x7fELF\x02\x01') and binary[16:20] == bytes([3, 0, 
 text = enable(text, ['plugins', 'enabled'])
 text = enable(text, ['plugins', 'configs', 'account-watcher', 'enabled'])
 text = enable(text, ['observability', 'usage', 'usage-statistics-enabled'])
-server = cfg.get('server') or {}
-port = int(server.get('port', cfg.get('port', 8317)))
-tls = server.get('tls', cfg.get('tls')) or {}
-scheme = 'https' if tls.get('enable') else 'http'
-host = server.get('host', cfg.get('host', '')) or ''
-if host != 'localhost':
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        address = ipaddress.ip_address('127.0.0.1')
-    if getattr(address, 'scope_id', None):
-        sys.exit('IPv6 zone IDs are unsupported.')
-    if address.is_unspecified:
-        address = ipaddress.ip_address('::1' if address.version == 6 else '127.0.0.1')
-    host = f'[{address}]' if address.version == 6 else str(address)
-(tmp / 'url').write_text(f'{scheme}://{host}:{port}')
 (tmp / 'new').write_text(text)
 for name, path in [('config', config), ('plugins', root), ('automatic', automatic), ('data', data)]:
     if any(ord(c) < 32 for c in str(path)):
@@ -164,8 +145,6 @@ config=$(<"$tmp/config")
 dest=$(<"$tmp/plugins")/linux/$arch/account-watcher.so
 default=$(<"$tmp/data")
 automatic=$(<"$tmp/automatic")
-address=$(<"$tmp/url")
-echo "Local Management API address from CPA settings: $address"
 echo "Service: $unit, configuration: $config"
 echo "Library: $dest"
 if [[ $default != "$automatic" ]]; then
@@ -217,13 +196,32 @@ fi
 if [[ $data == "$automatic" && $default != "$automatic" && $managed == false ]]; then
     fail 'Remove the external ACCOUNT_WATCHER_DATA_DIR setting before switching to automatic storage.'
 fi
-printf '# Managed by Account Watcher\n[Service]\nEnvironment="ACCOUNT_WATCHER_DEFAULT_URL=%s"\n' "$address" >"$tmp/env"
 if [[ $data != "$automatic" && ( $data != "$default" || $managed == true ) ]]; then
-    printf 'Environment="ACCOUNT_WATCHER_DATA_DIR=%s"\n' "${data//%/%%}" >>"$tmp/env"
+    printf '# Managed by Account Watcher\n[Service]\nEnvironment="ACCOUNT_WATCHER_DATA_DIR=%s"\n' "${data//%/%%}" >"$tmp/env"
 fi
 
-echo 'The installer will enable plugins.enabled, plugins.configs.account-watcher.enabled and observability.usage.usage-statistics-enabled.'
-printf 'Install and restart %s? [y/N] ' "$unit"
+# CPA reloads enabled plugins on a configuration change. Replacing a
+# library at the same path or changing the process environment needs a restart.
+hash=$(sha256sum <"$lib")
+loaded() { grep -Fq "cliproxy-plugin-account-watcher-${hash:0:32}.so" "/proc/$1/maps" 2>/dev/null; }
+change_env=false
+if [[ -e $drop || -e $tmp/env ]] && ! cmp -s "$tmp/env" "$drop"; then change_env=true; fi
+change_yaml=false
+cmp -s "$tmp/new" "$config" || change_yaml=true
+if ! $change_env && ! $change_yaml && cmp -s "$lib" "$dest" && loaded "$pid"; then
+    echo "Already installed and loaded. Data directory: $data"
+    exit 0
+fi
+restart=true
+if $change_yaml && ! $change_env && { [[ ! -e $dest ]] || cmp -s "$lib" "$dest"; }; then
+    restart=false
+fi
+echo 'Account Watcher requires plugins and usage statistics. Missing settings will be enabled.'
+if $restart; then
+    printf 'Install and restart %s? [y/N] ' "$unit"
+else
+    printf 'Install and enable in CPA? Allow a restart if reload fails. [y/N] '
+fi
 read -r answer
 [[ $answer =~ ^([Yy]|[Дд]|yes|да)$ ]] || exit 0
 [[ $(main_pid) == "$pid" ]] || fail 'CPA process changed. Run the installer again.'
@@ -235,7 +233,7 @@ cp -a -- "$config" "$backup/config.yaml"
 [[ ! -e $dest ]] || cp -a -- "$dest" "$backup/account-watcher.so"
 [[ ! -e $drop ]] || cp -a -- "$drop" "$backup/90-account-watcher.conf"
 printf '%s\n' "$config" "$dest" "$drop" "$data" >"$backup/paths"
-(umask 022; mkdir -p -- "$(dirname "$dest")" "$(dirname "$drop")")
+(umask 022; mkdir -p -- "$(dirname "$dest")")
 if [[ ! -d $data ]]; then
     (umask 022; mkdir -p -- "$(dirname "$data")")
     mkdir -- "$data"
@@ -256,42 +254,60 @@ rollback() {
     set +e
     echo "Installation interrupted. Restoring files from $backup" >&2
     systemctl stop "$unit"
-    cp -a -- "$backup/config.yaml" "$config"
+    if $change_yaml; then cp -a -- "$backup/config.yaml" "$config"; fi
     for file in "$dest" "$drop"; do
+        if [[ $file == "$drop" ]] && ! $change_env; then continue; fi
         if [[ -f $backup/${file##*/} ]]; then
             cp -a -- "$backup/${file##*/}" "$file"
         else
             rm -f -- "$file"
         fi
     done
-    systemctl daemon-reload && systemctl start "$unit" || echo "Check $unit manually!" >&2
+    if $change_env; then systemctl daemon-reload; fi
+    systemctl start "$unit" || echo "Check $unit manually!" >&2
     rm -rf -- "$tmp"
     exit 1
 }
 trap 'exit 1' INT TERM
-trap 'systemctl start "$unit"; rm -rf -- "$tmp"' EXIT
-systemctl stop "$unit"
-if ! cmp -s "$config" "$tmp/original"; then
-    fail 'CPA changed its configuration during shutdown. Run the installer again.'
+if $restart; then
+    trap 'systemctl start "$unit"; rm -rf -- "$tmp"' EXIT
+    systemctl stop "$unit"
 fi
+cmp -s "$config" "$tmp/original" || fail 'Configuration changed. Run the installer again.'
 trap rollback EXIT
-cmp -s "$tmp/new" "$config" || cat "$tmp/new" >"$config"
-install -m 0644 "$lib" "$dest"
-install -m 0644 "$tmp/env" "$drop"
-systemctl daemon-reload
-systemctl start "$unit"
-hash=$(sha256sum <"$lib")
-for i in {1..30}; do
-    pid=$(main_pid)
-    if [[ $pid != 0 ]] && grep -Fq "cliproxy-plugin-account-watcher-${hash:0:32}.so" "/proc/$pid/maps" 2>/dev/null; then
-        python3 -I "$tmp/inspect_service.py" "$pid" verify "$data"
-        trap 'rm -rf -- "$tmp"' EXIT
-        echo "Account Watcher loaded. Settings directory: $data"
-        if [[ ! -f $data/connection.json ]]; then
-            echo 'If no key is set in the service environment, open Account Watcher → Settings → Use sign-in key.'
-        fi
-        exit 0
+cmp -s "$lib" "$dest" || install -m 0644 "$lib" "$dest"
+# Publish the library before enabling it so CPA can discover it on reload.
+if $change_yaml; then cat "$tmp/new" >"$config"; fi
+if $change_env; then
+    if [[ -f $tmp/env ]]; then
+        install -D -m 0644 "$tmp/env" "$drop"
+    else
+        rm -- "$drop"
     fi
-    sleep 1
-done
-fail 'CPA did not load the expected library'
+    systemctl daemon-reload
+fi
+
+wait_loaded() {
+    local i
+    for ((i=0; i<$1; i++)); do
+        pid=$(main_pid)
+        if [[ $pid != 0 ]] && loaded "$pid"; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+if ! $restart && wait_loaded 5; then
+    echo 'CPA loaded the plugin without restarting.'
+else
+    if $restart; then
+        systemctl start "$unit"
+    else
+        echo 'CPA did not load the plugin on configuration reload. Restarting.'
+        systemctl restart "$unit"
+    fi
+    wait_loaded 30 || fail 'CPA did not load the expected library'
+fi
+python3 -I "$tmp/inspect_service.py" "$pid" verify "$data"
+trap 'rm -rf -- "$tmp"' EXIT
+echo "Account Watcher loaded. Data directory: $data"
+[[ -f $data/connection.json ]] || echo 'Open Account Watcher → Settings → Use sign-in key to enable background monitoring.'

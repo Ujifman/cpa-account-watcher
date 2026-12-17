@@ -14,10 +14,13 @@ INSTALLER = Path(__file__).resolve().parents[1] / "install.sh"
 # Rebuild the process environment from the new drop-in on every start.
 SYSTEMCTL = r"""
 runuser() { shift 3; "$@"; }
+sleep() { :; }
 systemctl() {
+    if [[ $1 != show ]]; then echo "$1" >>actions; fi
     case "$1" in
         show) echo 42 ;;
-        start)
+        start|restart)
+            cp expected-map proc/42/maps
             cp external proc/42/environ
             if [[ -f "$drop" ]]; then
                 sed -n 's/^Environment="\(.*\)"$/\1/p' "$drop" | sed 's/%%/%/g' | tr '\n' '\0' >>proc/42/environ
@@ -54,7 +57,12 @@ class InstallerTest(unittest.TestCase):
         lib = b"\x7fELF\x02\x01".ljust(16, b"\0") + bytes([3, 0, machine, 0]) + DATA_KEY.encode()
         (self.root / f"{PLUGIN}.so").write_bytes(lib)
         digest = hashlib.sha256(lib).hexdigest()[:32]
-        (self.proc / "maps").write_text(f"cliproxy-plugin-{PLUGIN}-{digest}.so\n")
+        self.actions = self.root / "actions"
+        self.actions.touch()
+        self.library = self.cwd / "modules/linux" / {"x86_64": "amd64"}.get(platform.machine(), "arm64") / f"{PLUGIN}.so"
+        self.expected_map = self.root / "expected-map"
+        self.expected_map.write_text(f"cliproxy-plugin-{PLUGIN}-{digest}.so\n")
+        (self.proc / "maps").write_bytes(self.expected_map.read_bytes())
         script = INSTALLER.read_text().replace("[[ $EUID == 0 ]]", "true")
         for path in ("/proc", "/etc/systemd", "/run/lock", "/var/backups"):
             script = script.replace(path, str(self.root) + path)
@@ -71,11 +79,33 @@ class InstallerTest(unittest.TestCase):
     def assertAutomatic(self, expected, answer=""):
         self.assertIn(f"Enter — {expected}", self.install(answer))
         self.assertTrue(expected.is_dir())
-        self.assertIn("ACCOUNT_WATCHER_DEFAULT_URL=", self.drop.read_text())
-        self.assertNotIn(DATA_KEY, self.drop.read_text())
+        self.assertFalse(self.drop.exists())
 
     def test_enter_uses_plugins_directory(self):
         self.assertAutomatic(self.cwd / "modules/data/account-watcher")
+        self.assertTrue(self.library.is_file())
+        self.assertEqual(self.actions.read_text(), "")
+        self.assertIn("Already installed", self.install())
+        self.assertEqual(self.actions.read_text(), "")
+
+    def test_existing_library_upgrade_restarts_without_daemon_reload(self):
+        self.install()
+        self.library.write_bytes(b"previous version")
+        (self.proc / "maps").write_text("previous version")
+        self.install()
+        self.assertEqual(self.actions.read_text().splitlines(), ["stop", "start"])
+        self.assertEqual(self.library.read_bytes(), (self.root / f"{PLUGIN}.so").read_bytes())
+
+    def test_fallback_if_cpa_misses_config_change(self):
+        (self.proc / "maps").write_text("")
+        self.assertIn("Restarting", self.install())
+        self.assertEqual(self.actions.read_text().splitlines(), ["restart"])
+
+    def test_no_yaml_change_needs_restart_when_not_loaded(self):
+        self.install()
+        (self.proc / "maps").write_text("")
+        self.install()
+        self.assertEqual(self.actions.read_text().splitlines(), ["stop", "start"])
 
     def test_explicit_default_and_service_home(self):
         self.config.write_text("api-keys: [test]\nplugins:\n  dir: ' ~/my modules '\n")
@@ -98,6 +128,8 @@ class InstallerTest(unittest.TestCase):
     def test_custom_path_survives_upgrade_and_can_be_reset(self):
         custom = self.root / "custom 100%"
         self.install(custom)
+        self.assertEqual(self.actions.read_text().splitlines(), ["stop", "daemon-reload", "start"])
+        self.assertEqual(self.drop.read_text().count("Environment="), 1)
         self.assertIn(f"{DATA_KEY}={custom}%", self.drop.read_text())
         self.assertIn(f"Enter — {custom}", self.install())
         self.assertIn(DATA_KEY, self.drop.read_text())
@@ -138,7 +170,7 @@ class InstallerTest(unittest.TestCase):
     def test_unexpected_path_after_restart_rolls_back(self):
         original = self.config.read_bytes()
         (self.root / "forced").write_bytes(f"{DATA_KEY}=elsewhere\0".encode())
-        self.assertIn("Restoring files", self.install(success=False))
+        self.assertIn("Restoring files", self.install(self.root / "custom", success=False))
         self.assertEqual(self.config.read_bytes(), original)
         self.assertFalse(self.drop.exists())
 

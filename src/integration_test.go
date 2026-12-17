@@ -145,8 +145,12 @@ plugins:
 		}
 		cmd := exec.Command(binary, "-config", cfgPath)
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "ACCOUNT_WATCHER_CPA_URL="+reports.management.URL, "ACCOUNT_WATCHER_CPA_KEY=", "MANAGEMENT_PASSWORD=",
-			"ACCOUNT_WATCHER_DATA_DIR=", "SSL_CERT_FILE="+cert, "HTTPS_PROXY="+reports.proxy.URL, "NO_PROXY=127.0.0.1,localhost")
+		for _, variable := range os.Environ() {
+			if !strings.HasPrefix(variable, "ACCOUNT_WATCHER_") && !strings.HasPrefix(variable, "MANAGEMENT_PASSWORD=") {
+				cmd.Env = append(cmd.Env, variable)
+			}
+		}
+		cmd.Env = append(cmd.Env, "SSL_CERT_FILE="+cert, "HTTPS_PROXY="+reports.proxy.URL, "NO_PROXY=127.0.0.1,localhost")
 		cmd.Stdout, cmd.Stderr = logfile, logfile
 		if err = cmd.Start(); err != nil {
 			logfile.Close()
@@ -213,10 +217,26 @@ plugins:
 	if sc, raw = cpaRequest(t, base, "GET", connectionPath, "fixture-management", nil); sc != 200 || !bytes.Contains(raw, []byte(`"missing"`)) {
 		t.Fatalf("expected unconfigured connection, status %d", sc)
 	}
-	sc, raw = cpaRequest(t, base, "PUT", connectionPath, "fixture-management", []byte(`{"key":"fixture-management"}`))
-	if sc != 200 || !bytes.Contains(raw, []byte(`"settings"`)) || bytes.Contains(raw, []byte("fixture-management")) {
-		t.Fatalf("could not save the background key privately, status %d", sc)
+	var detected struct{ URL string }
+	if json.Unmarshal(raw, &detected) != nil || detected.URL != base {
+		t.Fatalf("detected Management API %q, want %q", detected.URL, base)
 	}
+	// Verify a fresh store installation against CPA itself, then use the
+	// local proxy for the simulated quota providers in the report tests.
+	saveConnection := func(address string) {
+		t.Helper()
+		body, _ := json.Marshal(connectionSettings{Key: "fixture-management", URL: address})
+		sc, raw := cpaRequest(t, base, "PUT", connectionPath, "fixture-management", body)
+		if sc != 200 || !bytes.Contains(raw, []byte(`"settings"`)) || bytes.Contains(raw, []byte("fixture-management")) {
+			t.Fatalf("could not save the background key privately, status %d", sc)
+		}
+	}
+	saveConnection(base)
+	savedConnection, err := os.ReadFile(filepath.Join(dataDir, connectionFile))
+	if err != nil || bytes.Contains(savedConnection, []byte(base)) {
+		t.Fatal("automatic listener must stay unpinned")
+	}
+	saveConnection(reports.management.URL)
 	sc, raw = cpaRequest(t, base, "GET", reportPath, "fixture-management", nil)
 	if sc != 200 || !bytes.Contains(raw, []byte(`"enabled":false`)) || !bytes.Contains(raw, []byte(`"recipients":[]`)) {
 		t.Fatalf("reports not disabled by default: %d %s", sc, raw)

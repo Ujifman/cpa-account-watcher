@@ -35,27 +35,24 @@ func pluginCall(method string, raw json.RawMessage) (any, error) {
 		pluginMu.Lock()
 		defer pluginMu.Unlock()
 		if running == nil {
-			dir, err := dataDirectory(cpaConfigPath(), raw)
+			cfg, err := loadRuntimeConfig(cpaConfigPath(), raw)
 			if err != nil {
 				return nil, err
 			}
+			dir := cfg.dataDir
 			if err := os.MkdirAll(dir, 0700); err != nil {
 				return nil, err
 			}
-			listener := os.Getenv("ACCOUNT_WATCHER_DEFAULT_URL")
 			base := os.Getenv("ACCOUNT_WATCHER_CPA_URL")
 			if base == "" {
-				base = listener
-			}
-			if base == "" {
-				base = "http://127.0.0.1:8317"
+				base = cfg.listenerURL
 			}
 			key := os.Getenv("ACCOUNT_WATCHER_CPA_KEY")
 			if key == "" {
 				key = os.Getenv("MANAGEMENT_PASSWORD")
 			}
 			cpa, delivery := newCPA(base, key), newDelivery()
-			cpa.listenerURL = listener
+			cpa.listenerURL = cfg.listenerURL
 			if err := cpa.loadConnection(filepath.Join(dir, connectionFile)); err != nil {
 				return nil, err
 			}

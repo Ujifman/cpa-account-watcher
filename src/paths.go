@@ -46,7 +46,7 @@ func configFromArgs(args []string) string {
 }
 
 // CPA sends only plugins.configs.<id> in config_yaml at registration.
-func dataDirectory(config string, raw json.RawMessage) (string, error) {
+func dataDirectoryOverride(raw json.RawMessage) (string, error) {
 	if dir := os.Getenv(dataDirEnv); dir != "" {
 		return filepath.Abs(dir)
 	}
@@ -64,23 +64,15 @@ func dataDirectory(config string, raw json.RawMessage) (string, error) {
 		return absolutePath(dir)
 	}
 
-	var cfg struct {
-		Plugins struct {
-			Dir string `yaml:"dir"`
-		} `yaml:"plugins"`
-	}
-	content, err := os.ReadFile(config)
-	if err != nil {
-		return "", err
-	}
-	if yaml.Unmarshal(content, &cfg) != nil {
-		return "", errors.New("invalid CPA configuration")
-	}
-	root := strings.TrimSpace(cfg.Plugins.Dir)
+	return "", nil
+}
+
+func defaultDataDirectory(root string) (string, error) {
+	root = strings.TrimSpace(root)
 	if root == "" {
 		root = "plugins"
 	}
-	root, err = absolutePath(root)
+	root, err := absolutePath(root)
 	if err != nil {
 		return "", err
 	}

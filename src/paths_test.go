@@ -43,33 +43,33 @@ func TestStoragePaths(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := filepath.Join(tc.want, "data", dataFolder)
-		if got, err := dataDirectory(cfg, nil); err != nil || got != want {
-			t.Errorf("root %q: got %q, %v, want %q", tc.root, got, err, want)
+		if got, err := loadRuntimeConfig(cfg, nil); err != nil || got.dataDir != want {
+			t.Errorf("root %q: got %q, %v, want %q", tc.root, got.dataDir, err, want)
 		}
 	}
 	raw, err := json.Marshal(map[string][]byte{"config_yaml": []byte("enabled: true\ndata-dir: chosen")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := dataDirectory(cfg, raw); err != nil || got != filepath.Join(cwd, "chosen") {
-		t.Fatalf("instance data-dir: %q, %v", got, err)
+	if got, err := loadRuntimeConfig(cfg, raw); err != nil || got.dataDir != filepath.Join(cwd, "chosen") {
+		t.Fatalf("instance data-dir: %q, %v", got.dataDir, err)
 	}
 	t.Setenv(dataDirEnv, "env directory")
-	if got, err := dataDirectory(cfg, raw); err != nil || got != filepath.Join(cwd, "env directory") {
-		t.Fatalf("environment override: %q, %v", got, err)
+	if got, err := loadRuntimeConfig(cfg, raw); err != nil || got.dataDir != filepath.Join(cwd, "env directory") {
+		t.Fatalf("environment override: %q, %v", got.dataDir, err)
 	}
 }
 
 func TestBrokenConfigDoesNotRedirectData(t *testing.T) {
 	t.Setenv(dataDirEnv, "")
 	cfg := filepath.Join(t.TempDir(), "broken.yaml")
-	if _, err := dataDirectory(cfg, nil); err == nil {
+	if _, err := loadRuntimeConfig(cfg, nil); err == nil {
 		t.Fatal("missing configuration was ignored")
 	}
 	if err := os.WriteFile(cfg, []byte("plugins: ["), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dataDirectory(cfg, nil); err == nil {
+	if _, err := loadRuntimeConfig(cfg, nil); err == nil {
 		t.Fatal("invalid configuration was ignored")
 	}
 }

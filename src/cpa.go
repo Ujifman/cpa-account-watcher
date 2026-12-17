@@ -46,7 +46,7 @@ type observedFailure struct {
 
 type cpaClient struct {
 	baseURL     string
-	listenerURL string // Set by the installer from CPA's server configuration, never by the UI.
+	listenerURL string // Derived from CPA's server configuration, never from the UI.
 	client      *http.Client
 	envKey      string
 
@@ -96,7 +96,7 @@ func (c *cpaClient) validateCPAURL(address string) error {
 	addr, _ := netip.ParseAddr(host)
 	if !strings.EqualFold(host, "localhost") && !addr.Unmap().IsLoopback() &&
 		(address != c.listenerURL || !localInterfaceIP(addr.Unmap())) {
-		return errors.New("Укажите localhost, loopback или точный адрес этого сервера из конфигурации CPA. После смены адреса CPA повторите установку через install.sh.")
+		return errors.New("Укажите localhost, loopback или точный адрес этого сервера из конфигурации CPA.")
 	}
 	if base.Port() != "" {
 		port, err := strconv.ParseUint(base.Port(), 10, 16)

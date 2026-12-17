@@ -89,6 +89,11 @@ func (w *watcher) manageConnection(req managementRequest) managementResponse {
 			if err != nil {
 				return apiError(400, "Не удалось прочитать аккаунты CPA по адресу "+next.URL+". Проверьте ключ, порт и протокол.")
 			}
+			// The UI echoes the displayed URL even when only the key changes.
+			// Keep following the service address unless a custom URL was chosen.
+			if next.URL == cpa.baseURL {
+				next.URL = ""
+			}
 		}
 
 		w.saveMu.Lock()
