@@ -9,7 +9,7 @@
   const pending = new Map();
   let started = 0;
   window.setTimeout = (fn, delay) => {
-   assert(delay === 3000, 'Задержка подсказки должна составлять 3 секунды');
+   assert(delay === 1000, 'Задержка подсказки должна составлять 1 секунду');
    started++;
    pending.set(fn, delay);
    return fn;
@@ -122,7 +122,7 @@
  window.dispatchEvent(new StorageEvent('storage', {key:'cli-proxy-language'}));
  assert(document.documentElement.lang === 'ru', 'Auto did not follow CPA');
  $('key').dispatchEvent(new PointerEvent('pointerover', {bubbles:true, pointerType:'mouse'}));
- await new Promise(resolve => setTimeout(resolve, 3100));
+ await new Promise(resolve => setTimeout(resolve, 1100));
  assert($('tip') && !$('tip').hidden && $('tip').textContent === translations.ru.keyHelp, 'Delayed tooltip missing');
  escape();
  checkVisibleControls();

@@ -34,11 +34,11 @@ The plugin SHALL display a tooltip when a user hovers over a visible field or ac
 
 ### Requirement: Help on hover and keyboard focus
 
-A tooltip SHALL open after three seconds of uninterrupted hover or keyboard focus. Pointer exit, loss of focus, a click, scrolling or pressing Escape SHALL cancel the timer and close any visible tooltip. Showing help MUST NOT modify form data, save or delete anything, or trigger a network check.
+A tooltip SHALL open after one second of uninterrupted hover or keyboard focus. Pointer exit, loss of focus, a click, scrolling or pressing Escape SHALL cancel the timer and close any visible tooltip. Showing help MUST NOT modify form data, save or delete anything, or trigger a network check.
 
 #### Scenario: Moving to another control
 - **WHEN** the administrator moves the pointer to another control before the tooltip appears
-- **THEN** the first tooltip stays hidden and a new three-second timer starts for the second control
+- **THEN** the first tooltip stays hidden and a new one-second timer starts for the second control
 
 #### Scenario: Panel resize during hover
 - **WHEN** the embedded CPA page changes size or another list updates while the pointer stays over the control
