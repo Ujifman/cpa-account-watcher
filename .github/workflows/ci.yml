@@ -5,7 +5,7 @@ on:
   push:
     branches: ['**']
     tags:
-    - 'v*'
+    - '[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
 
 permissions:
@@ -49,11 +49,11 @@ jobs:
         set -euo pipefail
         args=()
         if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]]; then
-            echo "Expected a vX.Y.Z tag" >&2
+          if [[ ! "$GITHUB_REF_NAME" =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]]; then
+            echo "Expected an X.Y.Z tag without a v prefix" >&2
             exit 1
           fi
-          args+=(--build-arg "RELEASE_VERSION=${GITHUB_REF_NAME#v}")
+          args+=(--build-arg "RELEASE_VERSION=$GITHUB_REF_NAME")
         fi
         docker build --platform "linux/$TARGET_ARCH" --target release \
           --output type=local,dest=dist/release "${args[@]}" .
@@ -96,7 +96,7 @@ jobs:
         compression-level: 0
 
   publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
     needs: release-assets
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -116,5 +116,5 @@ jobs:
         sha256sum --check checksums.txt
         gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
           --verify-tag --title "$GITHUB_REF_NAME" --generate-notes \
-          "account-watcher_${GITHUB_REF_NAME#v}_linux_amd64.zip" \
-          "account-watcher_${GITHUB_REF_NAME#v}_linux_arm64.zip" checksums.txt
+          "account-watcher_${GITHUB_REF_NAME}_linux_amd64.zip" \
+          "account-watcher_${GITHUB_REF_NAME}_linux_arm64.zip" checksums.txt

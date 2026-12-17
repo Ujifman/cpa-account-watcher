@@ -153,7 +153,16 @@ node tests/ui_smoke.js
 
 Use `linux/arm64` and a separate output directory for ARM. Under emulation only, add `--build-arg GO_TEST_RACE=false` if ThreadSanitizer cannot map memory. The UI test requires Node.js 22+ and Chrome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the test scope.
 
-[GitHub Actions](https://github.com/Ujifman/cpa-account-watcher/actions/workflows/ci.yml) tests pushes and pull requests. Untagged builds report `0.0.0-dev`. To publish a stable release, push a new tag such as `v0.7.0` on the reviewed commit. CI strips the leading `v`, embeds `0.7.0` in the plugin and checks the version reported by CPA. After both native builds and browser tests pass, CI creates a GitHub Release for that tag with both ZIPs and a combined `checksums.txt`. A manual workflow run only builds artifacts.
+[GitHub Actions](https://github.com/Ujifman/cpa-account-watcher/actions/workflows/ci.yml) tests pushes and pull requests. Untagged builds report `0.0.0-dev`. A manual workflow run only builds artifacts.
+
+To publish a stable release, wait for CI to pass on the commit you want to release. From that commit, push a new `X.Y.Z` tag without a `v` prefix. For example, to release `0.9.2`, run
+
+```sh
+git tag 0.9.2
+git push origin refs/tags/0.9.2
+```
+
+CI embeds the tag in the plugin and checks the version reported by CPA. After both native builds and all tests pass, CI creates the GitHub Release with both ZIPs and a combined `checksums.txt`. Leave release creation to CI.
 
 ## License
 
