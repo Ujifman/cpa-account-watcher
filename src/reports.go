@@ -34,10 +34,17 @@ func newScheduledReports(ctx context.Context, path string, source telemetry, des
 	}
 	batches := &reportBatches{ctx: ctx, source: source}
 	scheduler := newReportScheduler(ctx, func(ctx context.Context, r scheduledRecipient, slot time.Time) {
+		logReportSlot(r, slot, "started")
 		snapshot, ok := batches.read(ctx, slot)
-		if ok {
-			_ = deliverReport(ctx, destination, r, snapshot)
+		if !ok {
+			logReportSlot(r, slot, "canceled")
+			return
 		}
+		if err := deliverReport(ctx, destination, r, snapshot); err != nil {
+			logReportSlot(r, slot, "failed")
+			return
+		}
+		logReportSlot(r, slot, "sent")
 	})
 	scheduler.replace(cfg)
 	return &scheduledReports{path: path, cfg: cfg, scheduler: scheduler, batches: batches, sender: destination}

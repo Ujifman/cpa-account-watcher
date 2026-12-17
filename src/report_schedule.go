@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"sync"
@@ -110,6 +111,10 @@ func (s *reportScheduler) replace(cfg reportSettings) {
 		}
 	}
 	s.entries = entries
+	s.notify()
+}
+
+func (s *reportScheduler) notify() {
 	select {
 	case s.wake <- struct{}{}:
 	default:
@@ -151,27 +156,45 @@ func (s *reportScheduler) step() time.Duration {
 	now := s.now()
 	var delay time.Duration
 	for _, entry := range s.entries {
-		slot := entry.next
-		if slot.IsZero() {
-			continue
-		}
-		if !slot.After(now) {
-			entry.next = entry.schedule.Next(now.In(entry.schedule.Location))
-			// Опоздание в пределах минуты допустимо, более старый слот пропускается.
-			if now.Sub(slot) < time.Minute {
-				if ctx, ok := s.beginLocked(entry.recipient, false); ok {
-					go s.execute(ctx, entry.recipient, slot)
-				}
-			}
-		}
-		if !entry.next.IsZero() {
-			wait := min(entry.next.Sub(now), time.Minute)
+		next := s.dispatchLocked(entry, now)
+		if !next.IsZero() {
+			wait := min(next.Sub(now), time.Minute)
 			if delay == 0 || wait < delay {
 				delay = wait
 			}
 		}
 	}
 	return delay
+}
+
+// dispatchLocked returns the next time to check this chat.
+func (s *reportScheduler) dispatchLocked(entry *reportScheduleEntry, now time.Time) time.Time {
+	r, schedule := entry.recipient, entry.schedule
+	if !entry.next.IsZero() && now.Sub(entry.next) >= time.Minute {
+		// Skip expired runs but include the current minute if it matches.
+		logReportSlot(r, entry.next, "expired")
+		start := now.Truncate(time.Minute).Add(-time.Nanosecond)
+		entry.next = schedule.Next(start.In(schedule.Location))
+	}
+	slot := entry.next
+	if slot.IsZero() || slot.After(now) {
+		return slot
+	}
+	if s.active[r.ID].manual {
+		// finish wakes the loop sooner if the manual send ends in this minute.
+		return slot.Add(time.Minute)
+	}
+	entry.next = schedule.Next(now.In(schedule.Location))
+	if ctx, ok := s.beginLocked(r, false); ok {
+		go s.execute(ctx, r, slot)
+	} else {
+		logReportSlot(r, slot, "busy")
+	}
+	return entry.next
+}
+
+func logReportSlot(r scheduledRecipient, slot time.Time, status string) {
+	log.Printf("account-watcher: cron channel=%s slot=%s status=%s", r.Type, slot.Format(time.RFC3339), status)
 }
 
 func (s *reportScheduler) beginLocked(r scheduledRecipient, manual bool) (context.Context, bool) {
@@ -187,8 +210,12 @@ func (s *reportScheduler) beginLocked(r scheduledRecipient, manual bool) (contex
 func (s *reportScheduler) finish(id string) {
 	s.mu.Lock()
 	// Отмена не освобождает ID, пока работа действительно не завершится.
-	s.active[id].cancel()
+	job := s.active[id]
+	job.cancel()
 	delete(s.active, id)
+	if job.manual {
+		s.notify()
+	}
 	s.mu.Unlock()
 	s.wg.Done()
 }

@@ -172,3 +172,69 @@ func TestReportSchedulerTimerAndParentCancellation(t *testing.T) {
 		}
 	})
 }
+
+func TestReportSchedulerManualSendAtCronBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		hold    time.Duration
+		disable bool
+		want    int
+	}{
+		{"finish within minute", 10 * time.Second, false, 1},
+		{"minute expired", time.Minute, false, 0},
+		{"schedule disabled", 10 * time.Second, true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var slots []time.Time
+				s := newReportScheduler(t.Context(), func(_ context.Context, _ scheduledRecipient, slot time.Time) {
+					slots = append(slots, slot)
+				})
+				defer s.stop()
+				r := scheduledRecipient{ID: "ops", Type: "telegram", Cron: "1 * * * *", Timezone: "Europe/Moscow"}
+				s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}})
+				s.mu.Lock()
+				due := s.entries[r.ID].next
+				_, ok := s.beginLocked(r, true)
+				s.mu.Unlock()
+				if !ok {
+					t.Fatal("manual send did not start")
+				}
+				time.Sleep(time.Until(due) + tc.hold)
+				synctest.Wait()
+				overlap := len(slots) != 0
+				if tc.disable {
+					s.replace(reportSettings{})
+				}
+				s.finish(r.ID)
+				synctest.Wait()
+				time.Sleep(time.Second)
+				synctest.Wait()
+				if overlap || len(slots) != tc.want || (tc.want == 1 && !slots[0].Equal(due)) {
+					t.Fatalf("manual overlap = %v, runs = %v, want %d at %v", overlap, slots, tc.want, due)
+				}
+			})
+		})
+	}
+}
+
+func TestReportSchedulerLateWakeDuringMatchingMinute(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Date(2026, 12, 17, 5, 58, 0, 0, time.UTC)
+		var slots []time.Time
+		s := newReportSchedulerWithClock(t.Context(), func(_ context.Context, _ scheduledRecipient, slot time.Time) {
+			slots = append(slots, slot)
+		}, func() time.Time { return now })
+		defer s.stop()
+		r := scheduledRecipient{ID: "ops", Type: "rocketchat", Cron: "0,5 9 * * 1-5", Timezone: "Europe/Moscow"}
+		s.replace(reportSettings{Enabled: true, Recipients: []scheduledRecipient{r}})
+		now = now.Add(7*time.Minute + 15*time.Second)
+		s.step()
+		synctest.Wait()
+		s.step()
+		synctest.Wait()
+		if len(slots) != 1 || !slots[0].Equal(now.Truncate(time.Minute)) {
+			t.Fatalf("expected only the current minute, got %v", slots)
+		}
+	})
+}
